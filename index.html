@@ -273,13 +273,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
       <div id="hotTakesList" class="hot-list"><span class="note">Loading popular shows…</span></div>
     </aside>
   </div>
-  <div class="section-head"><h2>Trending in your diary</h2><span class="meta">Your latest discoveries</span></div>
-  <div id="searchResults" class="grid" style="margin-top:12px"></div>
   <div class="home-panel recent-panel recent-bottom">
       <div class="recent-head"><div><div class="eyebrow">YOUR RECENT WATCHES</div><h2>Continue watching</h2></div><button class="text-button" type="button" onclick="document.querySelector('[data-view=library]').click()">My library →</button></div>
       <div class="recent-watches" id="homeRecentWatches"><div class="recent-empty">Your recently watched dramas will appear here.</div></div>
       <div class="recent-footer"><span>🔥 <b id="homeStreak">0 days</b> streak</span><span><b id="homeEpisodeCount">0</b> episodes watched</span></div>
     </div>
+  <div class="section-head"><h2>Trending in your diary</h2><span class="meta">Your latest discoveries</span></div>
+  <div id="searchResults" class="grid" style="margin-top:12px"></div>
   </div>
   <div class="note">Your diary is saved in this browser. TMDB catalogue details load using the private key already saved on this device.</div>
 </section>
@@ -338,6 +338,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
       <div class="auto-stat-caption">In your library</div>
     </article>
   </div>
+  <article class="home-panel annual-recap-card" id="annualRecapCard" style="display:none;margin-top:22px">
+    <div class="eyebrow">YOUR YEAR IN K-DRAMAS</div>
+    <h2 id="wrappedTitle">K-Drama Wrapped</h2>
+    <div id="wrappedContent"></div>
+  </article>
 </section>
 
 <section class="view" id="calendar">
@@ -748,7 +753,7 @@ function renderMonthly(){
 }
 function renderFavorites(){const saved=JSON.parse(localStorage.getItem('kdd-faves-v1')||'{}');const ds=$('topDramaFields'),as=$('topActorFields'),fs=$('topActressFields');if(!ds||!as||!fs)return;ds.innerHTML=[1,2,3].map(i=>`<div class="field"><label>Top drama #${i}</label><select id="favDrama${i}"><option value="">Choose a drama</option>${dramas.map(d=>`<option value="${esc(d.id)}" ${saved['d'+i]===d.id?'selected':''}>${esc(dramaDisplayName(d))}</option>`).join('')}</select></div>`).join('');const cast=dramas.flatMap(d=>d.castDetails||[]);const actors=[...new Set(cast.filter(p=>p.gender===2).map(p=>safePersonName(p)).filter(n=>n!=='Unknown actor'&&!hasHangul(n)))],actresses=[...new Set(cast.filter(p=>p.gender===1).map(p=>safePersonName(p)).filter(n=>n!=='Unknown actor'&&!hasHangul(n)))];const picker=(arr,prefix)=>[1,2,3].map(i=>`<div class="field"><label>#${i}</label><select id="${prefix}${i}"><option value="">Choose</option>${arr.map(a=>`<option ${saved[prefix+i]===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>`).join('');as.innerHTML=picker(actors,'favActor');fs.innerHTML=picker(actresses,'favActress')}
 function renderSavedFavorites(){const box=document.getElementById('savedFavoritesSummary');if(!box)return;const f=JSON.parse(localStorage.getItem('kdd-faves-v1')||'{}');const ds=[1,2,3].map(i=>dramas.find(d=>String(d.id)===String(f['d'+i]))).filter(Boolean);const people=[1,2,3].flatMap(i=>[f['favActor'+i],f['favActress'+i]]).filter(Boolean);box.innerHTML=`<div class="insight-card"><div class="eyebrow">YOUR PERSONAL TOP PICKS</div><h3>Saved favourites</h3><div class="recap-strip">${ds.map(d=>`<span class="recap-chip">${esc(dramaDisplayName(d))}</span>`).join('')||'<span class="note">Choose your top dramas above.</span>'}</div><div class="recap-strip">${people.map(n=>`<span class="recap-chip">${esc(n)}</span>`).join('')||'<span class="note">Choose your favourite actors above.</span>'}</div></div>`;}
-function renderWrapped(){const now=new Date(),card=$('annualRecapCard'),unlock=new Date(now.getFullYear(),11,31);if(now.getMonth()!==11||now.getDate()!==31){card.style.display='none';const days=Math.max(0,Math.ceil((unlock-now)/86400000));$('wrappedTitle').textContent=`${now.getFullYear()} K-Drama Wrapped`;$('wrappedContent').innerHTML=`<div class="recap-unlock"><div class="recap-kicker">Your year, in scenes</div><h2>Something iconic is coming.</h2><div class="recap-big">31.12</div><p>Your annual K-Drama Wrapped unlocks on December 31.</p><div class="recap-chip">${days} days until your reveal</div></div>`;return;}card.style.display='block';const year=now.getFullYear(),log=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||'[]').filter(x=>x.month.startsWith(String(year))),items=dramas.filter(d=>d.status==='Completed'||d.watchedEpisodes>0),episodes=log.reduce((n,x)=>n+(x.episodes||0),0),top=[...items].sort((a,b)=>(b.rating||0)-(a.rating||0))[0],genres={};items.forEach(d=>(d.genres||[]).forEach(g=>genres[g]=(genres[g]||0)+1));const genre=Object.entries(genres).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Mystery';$('wrappedContent').innerHTML=`<div class="recap-hero"><div><div class="recap-kicker">Your ${year} K-Drama Wrapped</div><div class="recap-big">${items.length}</div><div class="recap-sub">dramas in your story this year</div></div>${top?.poster?`<img class="recap-cover" src="${esc(top.poster)}" alt="">`:''}</div><div class="recap-tiles"><div class="recap-tile"><b>${episodes}</b><span>EPISODE UPDATES</span></div><div class="recap-tile"><b>${items.reduce((n,d)=>n+(d.watchedEpisodes||0),0)}</b><span>EPISODES WATCHED</span></div><div class="recap-tile"><b>${esc(genre)}</b><span>YOUR MAIN GENRE</span></div><div class="recap-tile"><b>${top?.rating?top.rating+'/10':'—'}</b><span>TOP RATED DRAMA</span></div></div><div class="recap-strip"><span class="recap-chip">${dramas.filter(d=>d.status==='Completed').length} completed</span><span class="recap-chip">${log.filter(x=>x.kind==='added').length} added this year</span></div><h2 style="margin-top:20px">Your main character era.</h2><p class="recap-sub">${top?`Your highest-rated title was ${esc(dramaDisplayName(top))}.`:'Keep rating dramas to reveal your top title next year.'} Happy K-Drama Wrapped ♡</p>`}
+function renderWrapped(){const now=new Date(),card=$('annualRecapCard'),unlock=new Date(now.getFullYear(),11,31);if(!card)return;if(now.getMonth()!==11||now.getDate()!==31){card.style.display='block';const days=Math.max(0,Math.ceil((unlock-now)/86400000));$('wrappedTitle').textContent=`${now.getFullYear()} K-Drama Wrapped`;$('wrappedContent').innerHTML=`<div class="recap-unlock"><div class="recap-kicker">Your year, in scenes</div><h2>Your yearly recap is almost here.</h2><div class="recap-big">31.12</div><p>Your annual K-Drama Wrapped unlocks on December 31.</p><div class="recap-chip">${days} days until your reveal</div></div>`;return;}card.style.display='block';const year=now.getFullYear(),log=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||'[]').filter(x=>x.month.startsWith(String(year))),items=dramas.filter(d=>d.status==='Completed'||d.watchedEpisodes>0),episodes=log.reduce((n,x)=>n+(x.episodes||0),0),top=[...items].sort((a,b)=>(b.rating||0)-(a.rating||0))[0],genres={};items.forEach(d=>(d.genres||[]).forEach(g=>genres[g]=(genres[g]||0)+1));const genre=Object.entries(genres).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Mystery';$('wrappedContent').innerHTML=`<div class="recap-hero"><div><div class="recap-kicker">Your ${year} K-Drama Wrapped</div><div class="recap-big">${items.length}</div><div class="recap-sub">dramas in your story this year</div></div>${top?.poster?`<img class="recap-cover" src="${esc(top.poster)}" alt="">`:''}</div><div class="recap-tiles"><div class="recap-tile"><b>${episodes}</b><span>EPISODE UPDATES</span></div><div class="recap-tile"><b>${items.reduce((n,d)=>n+(d.watchedEpisodes||0),0)}</b><span>EPISODES WATCHED</span></div><div class="recap-tile"><b>${esc(genre)}</b><span>YOUR MAIN GENRE</span></div><div class="recap-tile"><b>${top?.rating?top.rating+'/10':'—'}</b><span>TOP RATED DRAMA</span></div></div><div class="recap-strip"><span class="recap-chip">${dramas.filter(d=>d.status==='Completed').length} completed</span><span class="recap-chip">${log.filter(x=>x.kind==='added').length} added this year</span></div><h2 style="margin-top:20px">Your main character era.</h2><p class="recap-sub">${top?`Your highest-rated title was ${esc(dramaDisplayName(top))}.`:'Keep rating dramas to reveal your top title next year.'} Happy K-Drama Wrapped ♡</p>`}
 $('saveFavorites').onclick=()=>{const obj={};[1,2,3].forEach(i=>{obj['d'+i]=$('favDrama'+i).value;obj['favActor'+i]=$('favActor'+i).value;obj['favActress'+i]=$('favActress'+i).value});localStorage.setItem('kdd-faves-v1',JSON.stringify(obj));renderSavedFavorites();notify('Your Top 3 favourites were saved')};
 
 async function loadHotTakes(){
@@ -787,7 +792,7 @@ async function loadHotTakes(){
    const label=ru&&!hasHangul(ru)?ru:(en&&!hasHangul(en)?en:'');
    if(!label)return '';
    const img=x.poster_path?'https://image.tmdb.org/t/p/w185'+x.poster_path:'';
-   return `<a class="hot-item" href="https://www.google.com/search?q=${encodeURIComponent(label+' Korean drama')}" target="_blank" rel="noopener">${img?`<img src="${esc(img)}" alt="">`:'<span class="hot-poster-placeholder" aria-hidden="true"></span>'}<span><b>${esc(label)}</b><small>${x._popularFallback?'Popular Korean series':'Trending'} · ${Number(x.vote_average||0).toFixed(1)} / 10</small></span></a>`;
+   return `<button class="hot-item" type="button" onclick="showCatalogueDetails(${Number(x.id)})" aria-label="View details for ${esc(label)}">${img?`<img src="${esc(img)}" alt="">`:'<span class="hot-poster-placeholder" aria-hidden="true"></span>'}<span><b>${esc(label)}</b><small>${x._popularFallback?'Popular Korean series':'Trending'} · ${Number(x.vote_average||0).toFixed(1)} / 10</small></span></button>`;
   }).filter(Boolean);
   box.innerHTML=cards.length?cards.join(''):'<span class="note">No Korean titles with readable Russian or English names were returned.</span>';
   box.dataset.loaded='true';
@@ -843,6 +848,7 @@ function renderInsights(){
 
 if($('watchDate')){$('watchDate').value=localDateKey();$('watchDate').max=localDateKey();}$('watchDate')?.addEventListener('change',()=>{const v=$('watchDate').value;if(v&&v<=localDateKey()){const d=new Date(v+'T12:00:00');calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);renderCalendar()}});
 render();
+renderWrapped();
 refreshLocalizedPosters();
 </script>
 </body>
