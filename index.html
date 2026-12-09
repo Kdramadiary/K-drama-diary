@@ -1110,7 +1110,7 @@ $('backupFile')?.addEventListener('change',async e=>{
   const allowed=new Set([...BACKUP_KEYS]);
   Object.keys(parsed.data).forEach(key=>{if(!allowed.has(key)&&!/^kdrama-wrapped-opened-\d{4}$/.test(key))throw new Error('The backup contains an unrecognized data field.');});
   for(const key of BACKUP_KEYS){if(parsed.data[key]!==undefined){if(typeof parsed.data[key]!=='string')throw new Error('The backup file is invalid.');JSON.parse(parsed.data[key]);}}
-  const listKeys=['kdrama-diary-v1','kdrama-actors-v1','kdrama-activity-v1','kdrama-watch-days-v1','kdrama-watch-events-v2'];
+  const listKeys=['kdrama-diary-v1','kdrama-actors-v1','kdrama-activity-v1','kdrama-watch-events-v2'];
   for(const key of listKeys){if(parsed.data[key]!==undefined&&!Array.isArray(JSON.parse(parsed.data[key])))throw new Error('The backup contains invalid diary data.');}
   if(parsed.data['kdd-faves-v1']!==undefined&&(typeof JSON.parse(parsed.data['kdd-faves-v1'])!=='object'||Array.isArray(JSON.parse(parsed.data['kdd-faves-v1']))))throw new Error('The favourites data is invalid.');
   if(parsed.data['kdrama-site-language-v1']!==undefined&&!['en','ru'].includes(JSON.parse(parsed.data['kdrama-site-language-v1'])))throw new Error('The language preference is invalid.');
