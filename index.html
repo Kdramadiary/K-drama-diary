@@ -678,7 +678,7 @@ window.showCatalogueDetails=async id=>{
   const runtime=Number((details.episode_run_time||enDetails.episode_run_time||[])[0]||0);
   const rating=Number(details.vote_average||enDetails.vote_average||0);
   const genres=(details.genres||enDetails.genres||[]).map(g=>g.name).filter(Boolean);
-  const existing=dramas.some(d=>String(d.tmdbId)===String(id));
+  const existingDrama=dramas.find(d=>String(d.tmdbId)===String(id));
   const castHtml=cast.length?cast.map(p=>`<div class="cast-person">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`:'<div class="cast-photo-placeholder"></div>'}<b>${esc(p.name)}</b>${p.character&&!hasHangul(p.character)?`<span>${esc(p.character)}</span>`:''}</div>`).join(''):'<p class="note">Cast information is not available yet.</p>';
   $('detailsTitle').textContent=title;
   $('detailsContent').innerHTML=`
@@ -686,7 +686,7 @@ window.showCatalogueDetails=async id=>{
     <div class="meta">${esc((details.first_air_date||enDetails.first_air_date||'').slice(0,4)||'Year unknown')} · ${episodes||'—'} episodes${runtime?` · ${runtime} min/episode`:''}</div>
     <div class="details-rating">★ ${rating.toFixed(1)}/10 <span class="meta">TMDB rating</span></div>
     <p class="note">${esc(genres.join(', ')||'Genres unavailable')}</p>
-    ${existing?'<p class="note">Already in your library.</p>':`<button class="primary" style="margin-top:12px" type="button" onclick="addFromCatalogue(${Number(id)},this);">＋ Add to my library</button>`}
+    ${existingDrama?`<p class="note">Already in your library · ${Number(existingDrama.watchedEpisodes||0)} episodes watched</p><p class="note">Your rating: ${existingDrama.rating?Number(existingDrama.rating).toFixed(1)+'/10':'Not rated yet'}</p><div class="fields" style="margin-top:12px"><div class="field"><label>Episodes watched</label><input id="catalogueProgress" type="number" min="0" max="${Number(existingDrama.episodes||episodes||999)}" value="${Number(existingDrama.watchedEpisodes||0)}"></div><div class="field"><label>Your rating (1–10)</label><input id="catalogueRating" type="number" min="1" max="10" step="0.5" value="${existingDrama.rating||''}" placeholder="—"></div></div><button class="primary" style="margin-top:12px" type="button" onclick="saveCatalogueRecord('${esc(existingDrama.id)}')">Save my progress & rating</button>`:`<button class="primary" style="margin-top:12px" type="button" onclick="addFromCatalogue(${Number(id)},this);">＋ Add to my library</button>`}
    </div></div>
    <section class="details-section"><h3>Описание</h3><div class="details-overview" lang="ru">${esc(russianOverview(details))}</div></section>
    <section class="details-section"><h3>Актёры</h3><div class="cast-gallery">${castHtml}</div></section>`;
@@ -719,7 +719,15 @@ $('loginBtn').onclick=()=>$('loginModal').classList.add('open');$('closeLogin').
 $('detailsModal').addEventListener('click',e=>{if(e.target===$('detailsModal'))closeDetailsModal()});
 
 
-function saveQuickRecord(id){const d=dramas.find(x=>x.id===id);if(!d)return;d.watchedEpisodes=Math.max(0,Number($('detailProgress').value)||0);d.rating=Math.max(0,Math.min(10,Number($('detailRating').value)||0));d.status=$('detailStatus').value;if(d.episodes&&d.watchedEpisodes>=d.episodes)d.status='Completed';logActivity(d,'progress',d.watchedEpisodes);save();render();notify('Your progress and rating were saved');showDramaDetails(id)}
+function saveCatalogueRecord(id){
+ const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;
+ const progress=Math.max(0,Number($('catalogueProgress').value)||0),rating=Number($('catalogueRating').value)||0;
+ if(d.episodes&&progress>d.episodes){notify('Episodes watched cannot exceed the total episode count');return}
+ if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}
+ d.watchedEpisodes=progress;d.rating=rating;d.status=d.episodes&&progress>=d.episodes?'Completed':(progress>0?'Watching':d.status);
+ logActivity(d,'progress',progress);save();render();notify('Your progress and rating were saved');showDramaDetails(id);
+}
+function saveQuickRecord(id){const d=dramas.find(x=>x.id===id);if(!d)return;const progress=Math.max(0,Number($('detailProgress').value)||0),rating=Number($('detailRating').value)||0;if(d.episodes&&progress>d.episodes){notify('Episodes watched cannot exceed the total episode count');return}if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}d.watchedEpisodes=progress;d.rating=rating;d.status=$('detailStatus').value;if(d.episodes&&progress>=d.episodes)d.status='Completed';logActivity(d,'progress',d.watchedEpisodes);save();render();notify('Your progress and rating were saved');showDramaDetails(id)}
 window.addCreditDrama=async (id,button)=>{await window.addFromCatalogue(id,button);if(button?.classList.contains('added-button'))button.textContent='✓ In library';};
 window.showActor=async id=>{
  const all=dramas.flatMap(d=>(d.castDetails||[]).map(p=>({...p,drama:d})));
@@ -769,7 +777,7 @@ function renderCalendar(){
  let watchDaysCount=0,episodes=0;
  for(let day=1;day<=last.getDate();day++){const key=`${monthKey}-${String(day).padStart(2,'0')}`,libraryIds=new Set(dramas.map(d=>String(d.id))),entries=(days[key]||[]).filter(x=>libraryIds.has(String(x.id))),count=entries.reduce((n,x)=>n+(Array.isArray(x.episodes)?x.episodes.length:0),0);if(count){watchDaysCount++;episodes+=count}html+=`<button type="button" class="calendar-day ${count?'watched streak-'+(1+(day%5)):''} ${key===today?'today':''} ${key===selected?'selected':''}" data-date="${key}"><span class="day-num">${day}</span>${count?`<span class="fire">🔥 ${count} eps</span>`:''}</button>`}
  $('calendarGrid').innerHTML=html;$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>b.onclick=()=>{$('watchDate').value=b.dataset.date;renderCalendar();renderSelectedDayList()});$('streakCount').textContent=currentStreak();$('streakCountSide').textContent=currentStreak();$('watchDaysCount').textContent=watchDaysCount;$('watchedThisMonth').textContent=episodes;
- const select=$('watchDramaSelect'),old=select.value;select.innerHTML=dramas.length?dramas.map(d=>`<option value="${esc(d.id)}">${esc(dramaDisplayName(d))}</option>`).join(''):'<option value="">Add a drama to your library first</option>';if(dramas.some(d=>d.id===old))select.value=old;
+ const select=$('watchDramaSelect'),old=select.value;select.innerHTML=dramas.length?dramas.map(d=>`<option value="${esc(d.id)}">${esc(dramaDisplayName(d))}${d.rewatchEnabled?" · REWATCH":""}</option>`).join(''):'<option value="">Add a drama to your library first</option>';if(dramas.some(d=>d.id===old))select.value=old;
  renderSelectedDayList();
 }
 $('prevMonth').onclick=()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1);renderCalendar()};$('nextMonth').onclick=()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar()};
