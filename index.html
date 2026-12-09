@@ -410,7 +410,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
     <div class="field full"><label>Russian title / official Russian translation</label><input id="russianTitle" placeholder="Например: Королева слёз"></div>
     <div class="field"><label>Year</label><input id="year" type="number" min="1950" max="2100" placeholder="2024"></div>
     <div class="field"><label>Number of episodes</label><input id="episodes" type="number" min="0" placeholder="16"></div>
-    <div class="field"><label>Episodes you've watched</label><input id="watchedEpisodes" type="number" min="0" placeholder="16"></div>
+    
     <div class="field"><label>Days it took you</label><input id="days" type="number" min="0" placeholder="8"></div>
     <div class="field"><label>Your rating (1–10)</label><input id="rating" type="number" min="1" max="10" step=".5" placeholder="9.5"></div>
     <div class="field"><label>Status</label><select id="status"><option>Completed</option><option>Watching</option><option>Plan to watch</option></select></div>
@@ -486,7 +486,7 @@ function toLatinApprox(s){
 }
 function openModal(d=null){
  $('dramaForm').reset();$('editId').value=d?.id||'';$('formTitle').textContent=d?'Edit drama':'Add a drama';
- if(d){for(const k of ['title','russianTitle','year','episodes','watchedEpisodes','days','rating','status','poster','notes'])$(k).value=d[k]??'';$('genres').value=(d.genres||[]).join(', ');$('actorsInput').value=(d.actors||[]).join(', ')}
+ if(d){for(const k of ['title','russianTitle','year','episodes','days','rating','status','poster','notes'])$(k).value=d[k]??'';$('genres').value=(d.genres||[]).join(', ');$('actorsInput').value=(d.actors||[]).join(', ')}
  $('dramaModal').classList.add('open');
 }
 function closeModal(){$('dramaModal').classList.remove('open')}
