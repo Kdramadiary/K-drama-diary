@@ -706,7 +706,34 @@ window.addFromCatalogue=async (id,button)=>{
   status.textContent='Could not load this drama. Check your TMDB API key and try again.';
  }
 };
-window.showCatalogueDetails=async id=>{
+window.addCatalogueMovie=async(id,button)=>{
+ if(button){button.disabled=true;button.textContent='Adding…'}
+ try{
+  const [ru,en]=await Promise.all([tmdb('/movie/'+id,{language:'ru-RU',append_to_response:'credits,translations,images'}),tmdb('/movie/'+id,{language:'en-US',append_to_response:'credits,images'})]);
+  const title=[en.title,ru.title,ru.original_title,en.original_title].find(x=>x&&!hasHangul(x))||'Korean film';
+  if(dramas.some(d=>String(d.tmdbId)===String(id))){notify('Already in your library');return}
+  const enCast=en.credits?.cast||[],enById=new Map(enCast.map(p=>[p.id,p]));
+  const cast=(ru.credits?.cast||[]).slice(0,8).map(p=>{const ep=enById.get(p.id)||{},r=String(p.name||'').trim(),e=String(ep.name||'').trim();return {name:r&&!hasHangul(r)?r:(e&&!hasHangul(e)?e:String(p.original_name||p.name||'')),image:tmdbImage(p.profile_path||ep.profile_path,'w185'),tmdbPersonId:p.id,gender:p.gender,character:p.character||''}});
+  const runtime=Number(ru.runtime||en.runtime||0),poster=preferredPoster(ru,en,'w500')||tmdbImage(ru.poster_path||en.poster_path,'w500');
+  const d={id:String(Date.now()),tmdbId:Number(id),mediaType:'movie',title,russianTitle:String(ru.title||''),synopsisRu:russianOverview(ru),tmdbRating:Number(ru.vote_average||en.vote_average||0),year:String(ru.release_date||en.release_date||'').slice(0,4),episodes:1,episodeRuntime:runtime,watchedEpisodes:0,days:0,rating:0,status:'Plan to watch',genres:(ru.genres||en.genres||[]).map(g=>g.name),actors:cast.map(p=>p.name).filter(Boolean),castDetails:cast,poster,notes:''};
+  dramas.unshift(d);logActivity(d,'added',0);save();render();notify('Added '+title+' to your library');
+  $('detailsContent').querySelector('button.primary')?.replaceWith(Object.assign(document.createElement('p'),{className:'note',textContent:'Added to your library'}));
+ }catch(e){notify('Could not add this film. Check the TMDB connection.');if(button){button.disabled=false;button.textContent='＋ Add to my library'}}
+};
+window.showCatalogueMovieDetails=async id=>{
+ const status=$('searchStatus');status.textContent='Loading Korean film details…';
+ try{
+  const [ru,en]=await Promise.all([tmdb('/movie/'+id,{language:'ru-RU',append_to_response:'credits,translations,images'}),tmdb('/movie/'+id,{language:'en-US',append_to_response:'credits,images'})]);
+  const title=[ru.title,en.title,ru.original_title,en.original_title].find(x=>x&&!hasHangul(x))||'Korean film',poster=preferredPoster(ru,en,'w500')||tmdbImage(ru.poster_path||en.poster_path,'w500'),runtime=Number(ru.runtime||en.runtime||0),rating=Number(ru.vote_average||en.vote_average||0),genres=(ru.genres||en.genres||[]).map(g=>g.name);
+  const castEn=en.credits?.cast||[],byId=new Map(castEn.map(p=>[p.id,p]));
+  const cast=(ru.credits?.cast||[]).slice(0,10).map(p=>{const ep=byId.get(p.id)||{},r=String(p.name||''),e=String(ep.name||'');return {name:r&&!hasHangul(r)?r:(e&&!hasHangul(e)?e:String(p.original_name||p.name||'')),character:p.character||'',image:tmdbImage(p.profile_path||ep.profile_path,'w185')}});
+  const castHtml=cast.map(p=>'<div class="cast-person">'+(p.image?'<img src="'+esc(p.image)+'" alt="" loading="lazy">':'<div class="cast-photo-placeholder"></div>')+'<b>'+esc(p.name)+'</b>'+(p.character&&!hasHangul(p.character)?'<span>'+esc(p.character)+'</span>':'')+'</div>').join('');
+  $('detailsTitle').textContent=title;
+  $('detailsContent').innerHTML='<div class="details-hero">'+(poster?'<img class="details-poster" src="'+esc(poster)+'" alt="">':'<div class="details-poster"></div>')+'<div><div class="meta">'+esc(String(ru.release_date||en.release_date||'').slice(0,4)||'Year unknown')+' · FILM'+(runtime?' · '+runtime+' min':'')+'</div><div class="details-rating">★ '+rating.toFixed(1)+'/10 <span class="meta">TMDB rating</span></div><p class="note">'+esc(genres.join(', ')||'Genres unavailable')+'</p><button class="primary" style="margin-top:12px" onclick="addCatalogueMovie('+Number(id)+',this)">＋ Add to my library</button></div></div><section class="details-section"><h3>Описание</h3><div class="details-overview" lang="ru">'+esc(russianOverview(ru))+'</div></section><section class="details-section"><h3>Актёры</h3><div class="cast-gallery">'+(castHtml||'<p class="note">Cast information unavailable.</p>')+'</div></section>';
+  $('detailsModal').classList.add('open');status.textContent='Korean film details loaded.';
+ }catch(e){status.textContent='Could not load film details. Check the TMDB connection.'}
+};
+window.showCatalogueDetails=async (id,mediaType='tv')=>{if(mediaType==='movie')return showCatalogueMovieDetails(id);
  const status=$('searchStatus');
  status.textContent='Loading full drama details from TMDB…';
  try{
