@@ -465,10 +465,11 @@ html,body,.app,.app>main{overflow-x:hidden!important}
 </section>
 </main>
 <div class="home-sticker-overlay" id="stickerOverlay" aria-live="polite"><div class="home-sticker-card" id="stickerOverlayCard"></div></div>
-<footer>Made for your K-drama era ♡ · Your diary is saved in this browser on this device.</footer>
+<footer>Made for your K-drama era ♡ · Your diary is saved in this browser on this device. <button type="button" class="small" id="openBackup">Backup &amp; restore</button></footer>
 </div>
 
 <div class="modal" id="loginModal"><div class="form-card" style="width:min(420px,100%)"><div class="form-top"><h2>Sign in</h2><button type="button" class="ghost" id="closeLogin">✕</button></div><p class="note">Choose a provider. Secure sign-in needs OAuth setup before these buttons can connect an account.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="primary provider-login" data-provider="Google">Continue with Google</button><button class="primary provider-login" data-provider="Apple">Continue with Apple</button><button class="primary provider-login" data-provider="VK">Continue with VK</button></div><p class="note">Cloud sync is not available yet. Your diary is saved only in this browser on this device. Clearing browser data or changing devices may remove access to it, so keep this device data safe.</p></div></div>
+<div class="modal" id="backupModal" aria-hidden="true"><div class="form-card" style="width:min(520px,100%)"><div class="form-top"><h2>Backup &amp; restore</h2><button type="button" class="ghost" id="closeBackup">✕</button></div><p class="note">Keep a copy of your diary somewhere safe. Backups include your dramas, ratings, actors, favourites, watch history and language preference. Your TMDB API key is never included.</p><div style="display:grid;gap:12px;margin-top:16px"><button type="button" class="primary" id="exportBackup">Download backup file</button><label class="field full" style="display:grid;gap:8px">Restore from a backup file<input type="file" id="backupFile" accept="application/json,.json"></label></div><p class="note" id="backupStatus" aria-live="polite">Restoring replaces the matching diary data on this device. It does not upload anything to the internet.</p></div></div>
 <div class="modal" id="dramaModal">
 <form class="form-card" id="dramaForm">
   <div class="form-top"><h2 id="formTitle">Add a drama</h2><button type="button" class="ghost" id="closeModal">✕</button></div>
@@ -1076,6 +1077,52 @@ siteI18nObserver.observe(document.body,{childList:true,subtree:true,characterDat
 function refreshLoadingIndicators(){document.querySelectorAll('.note,.recent-empty,#searchStatus,#calendarHistory').forEach(el=>{const t=(el.textContent||'').trim();el.classList.toggle('loading-state',/^(Loading|Searching|Загрузка|Поиск)/i.test(t))})}
 refreshLoadingIndicators();setInterval(refreshLoadingIndicators,500);
 
+
+
+const BACKUP_KEYS=['kdrama-diary-v1','kdrama-actors-v1','kdrama-activity-v1','kdrama-watch-days-v1','kdrama-watch-events-v2','kdd-faves-v1','kdrama-site-language-v1'];
+function collectDiaryBackup(){
+ const data={};
+ BACKUP_KEYS.forEach(key=>{const value=localStorage.getItem(key);if(value!==null)data[key]=value;});
+ const wrapped={};for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&key.startsWith('kdrama-wrapped-opened-'))wrapped[key]=localStorage.getItem(key);}
+ Object.assign(data,wrapped);
+ return {format:'k-drama-diary-backup',version:1,createdAt:new Date().toISOString(),data};
+}
+function openBackupModal(){const m=$('backupModal');if(m){m.classList.add('show');m.setAttribute('aria-hidden','false');}}
+function closeBackupModal(){const m=$('backupModal');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true');}}
+$('openBackup')?.addEventListener('click',openBackupModal);
+$('closeBackup')?.addEventListener('click',closeBackupModal);
+$('backupModal')?.addEventListener('click',e=>{if(e.target===$('backupModal'))closeBackupModal();});
+$('exportBackup')?.addEventListener('click',()=>{
+ try{
+  const backup=collectDiaryBackup(),blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='k-drama-diary-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  $('backupStatus').textContent='Backup downloaded. Keep this file somewhere safe.';
+ }catch(err){$('backupStatus').textContent='Could not create the backup. Check available device storage and try again.';console.error(err);}
+});
+$('backupFile')?.addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  if(file.size>10*1024*1024)throw new Error('This backup file is unexpectedly large.');
+  const parsed=JSON.parse(await file.text());
+  if(parsed?.format!=='k-drama-diary-backup'||parsed?.version!==1||!parsed.data||typeof parsed.data!=='object'||Array.isArray(parsed.data))throw new Error('This is not a supported K-Drama Diary backup.');
+  const allowed=new Set([...BACKUP_KEYS]);
+  Object.keys(parsed.data).forEach(key=>{if(!allowed.has(key)&&!/^kdrama-wrapped-opened-\\d{4}$/.test(key))throw new Error('The backup contains an unrecognized data field.');});
+  for(const key of BACKUP_KEYS){if(parsed.data[key]!==undefined){if(typeof parsed.data[key]!=='string')throw new Error('The backup file is invalid.');JSON.parse(parsed.data[key]);}}
+  const listKeys=['kdrama-diary-v1','kdrama-actors-v1','kdrama-activity-v1','kdrama-watch-days-v1','kdrama-watch-events-v2'];
+  for(const key of listKeys){if(parsed.data[key]!==undefined&&!Array.isArray(JSON.parse(parsed.data[key])))throw new Error('The backup contains invalid diary data.');}
+  if(parsed.data['kdd-faves-v1']!==undefined&&(typeof JSON.parse(parsed.data['kdd-faves-v1'])!=='object'||Array.isArray(JSON.parse(parsed.data['kdd-faves-v1']))))throw new Error('The favourites data is invalid.');
+  if(parsed.data['kdrama-site-language-v1']!==undefined&&!['en','ru'].includes(JSON.parse(parsed.data['kdrama-site-language-v1'])))throw new Error('The language preference is invalid.');
+  if(!confirm('Restore this backup? Matching diary data on this device will be replaced. Your TMDB key will stay untouched.')){e.target.value='';return;}
+  BACKUP_KEYS.forEach(key=>{if(parsed.data[key]!==undefined)localStorage.setItem(key,parsed.data[key]);});
+  for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith('kdrama-wrapped-opened-'))localStorage.removeItem(key);}
+  Object.entries(parsed.data).forEach(([key,value])=>{if(key.startsWith('kdrama-wrapped-opened-'))localStorage.setItem(key,value);});
+  $('backupStatus').textContent='Backup restored. Reloading your diary…';
+  setTimeout(()=>location.reload(),350);
+ }catch(err){$('backupStatus').textContent=err.message||'Could not restore this backup.';console.error(err);}
+ finally{e.target.value='';}
+});
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('PWA setup unavailable:',err)));}
 </script>
