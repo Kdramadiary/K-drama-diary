@@ -189,6 +189,12 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 }
 .view{width:100%;min-width:0}
 .view>*{min-width:0}
+/* Keep non-home tabs comfortably centered on wide screens. */
+#library, #actors, #stats, #calendar{
+  width:100%;
+  max-width:1080px;
+  margin-inline:auto;
+}
 .view .grid{
   grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));
 }
