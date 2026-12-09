@@ -605,44 +605,34 @@ function russianSeriesName(details){
 }
 let searchTimer=null,searchRequestId=0;
 const runDramaSearch=async()=>{
- const requestId=++searchRequestId;
- const query=$('dramaSearch').value.trim(),status=$('searchStatus'),results=$('searchResults');
+ const requestId=++searchRequestId,query=$('dramaSearch').value.trim(),status=$('searchStatus'),results=$('searchResults');
  results.innerHTML='';
  if(!query){status.textContent='Type a title in English or Russian.';return}
  if(hasHebrew(query)){status.textContent='Please search in English or Russian only.';return}
  if(!tmdbKey()){status.textContent='TMDB key is missing in this browser. Add it once using the browser console, then refresh.';return}
- status.textContent='Searching TMDB for Korean dramas…';
+ status.textContent='Searching Korean dramas and films…';
  try{
-  const [ru,en]=await Promise.all([
-   tmdb('/search/tv',{query,language:'ru-RU',include_adult:'false'}),
-   tmdb('/search/tv',{query,language:'en-US',include_adult:'false'})
+  const [tvRu,tvEn,movieRu,movieEn]=await Promise.all([
+   tmdb('/search/tv',{query,language:'ru-RU',include_adult:'false'}),tmdb('/search/tv',{query,language:'en-US',include_adult:'false'}),
+   tmdb('/search/movie',{query,language:'ru-RU',include_adult:'false'}),tmdb('/search/movie',{query,language:'en-US',include_adult:'false'})
   ]);
   if(requestId!==searchRequestId)return;
-  const all=[...(ru.results||[]),...(en.results||[])];
-  const unique=[...new Map(all.filter(s=>s&&s.original_language==='ko').map(s=>[s.id,s])).values()].slice(0,12);
-  if(!unique.length){status.textContent='No Korean-series match found. Try another spelling.';return}
-  status.textContent=`Found ${unique.length} Korean drama(s). Loading English and Russian titles…`;
-  const bilingual=await Promise.all(unique.map(async s=>{
-   const [ruDetails,enDetails]=await Promise.all([
-    tmdb(`/tv/${s.id}`,{language:'ru-RU',append_to_response:'images,translations'}),
-    tmdb(`/tv/${s.id}`,{language:'en-US',append_to_response:'images'})
-   ]);
-   const ruName=russianSeriesName(ruDetails);const enName=[enDetails.name,s.name].find(x=>x&&!hasHangul(x))||'';return {s,ruName,enName,poster:preferredPoster(ruDetails,enDetails,'w342'),year:(s.first_air_date||ruDetails.first_air_date||'').slice(0,4),rating:Number(s.vote_average||0),episodes:Number(ruDetails.number_of_episodes||enDetails.number_of_episodes||0),runtime:Number((ruDetails.episode_run_time||enDetails.episode_run_time||[])[0]||0)};
+  const tv=[...new Map([...(tvRu.results||[]),...(tvEn.results||[])].filter(x=>x&&x.original_language==='ko').map(x=>[x.id,x])).values()].slice(0,10);
+  const movies=[...new Map([...(movieRu.results||[]),...(movieEn.results||[])].filter(x=>x&&x.original_language==='ko').map(x=>[x.id,x])).values()].slice(0,10);
+  if(!tv.length&&!movies.length){status.textContent='No Korean series or film found. Try another spelling.';return}
+  const rows=[...tv.map(item=>({item,type:'tv',date:item.first_air_date,label:'SERIES'})),...movies.map(item=>({item,type:'movie',date:item.release_date,label:'FILM'}))].sort((a,b)=>Number(b.item.popularity||0)-Number(a.item.popularity||0)).slice(0,16);
+  const cards=await Promise.all(rows.map(async row=>{
+   const x=row.item,endpoint=row.type==='movie'?'movie':'tv';
+   const [ru,en]=await Promise.all([tmdb('/'+endpoint+'/'+x.id,{language:'ru-RU',append_to_response:'images,translations'}),tmdb('/'+endpoint+'/'+x.id,{language:'en-US',append_to_response:'images'})]);
+   const ruTitle=row.type==='tv'?russianSeriesName(ru):String((ru.translations?.translations||[]).find(t=>t.iso_639_1==='ru'&&t.data?.title&&!hasHangul(t.data.title))?.data?.title||'');
+   const enTitle=[row.type==='tv'?en.name:en.title,x.name,x.title,x.original_name,x.original_title].find(t=>t&&!hasHangul(t))||'Korean title unavailable';
+   return {id:x.id,type:row.type,title:ruTitle||enTitle,poster:preferredPoster(ru,en,'w342')||tmdbImage(x.poster_path,'w342'),year:String(row.date||'').slice(0,4),rating:Number(x.vote_average||0),episodes:Number(ru.number_of_episodes||en.number_of_episodes||0),runtime:row.type==='tv'?Number((ru.episode_run_time||en.episode_run_time||[])[0]||0):Number(ru.runtime||en.runtime||0),label:row.label};
   }));
   if(requestId!==searchRequestId)return;
-  status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
-  results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
-   const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
-    <div class="poster catalogue-poster" role="button" tabindex="0" aria-label="View details for ${esc(display)}" onclick="showCatalogueDetails(${Number(s.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showCatalogueDetails(${Number(s.id)})}" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</div>
-    <div class="drama-body"><div class="drama-title">${esc(display)}</div>
-    <div class="meta">${esc(year||'Year unknown')} · ★ ${rating.toFixed(1)}/10</div><div class="runtime-meta">${episodes?`${episodes} episodes`: 'Episode count unavailable'}${runtime?` · ${runtime} min/episode · ${(episodes*runtime/60).toFixed(1)} total hours`:''}</div>
-    <button class="text-button" type="button" style="margin-top:9px;width:100%" onclick="showCatalogueDetails(${Number(s.id)})">View all details →</button></div>
-   </article>`;
-  }).join('');
- }catch(err){
-  if(requestId!==searchRequestId)return;
-  status.textContent=err.message==='NO_KEY'?'TMDB key is missing in this browser.':'Could not reach TMDB. Check the key and your internet connection.';
- }
+  status.textContent='Found '+tv.length+' Korean series and '+movies.length+' Korean films.';
+  results.innerHTML=cards.map(x=>'<article class="card search-result"><div class="poster catalogue-poster" role="button" tabindex="0" data-catalogue-id="'+Number(x.id)+'" data-media-type="'+x.type+'" aria-label="View details for '+esc(x.title)+'">'+esc(x.title)+'</div><div class="drama-body"><div class="meta">'+x.label+'</div><div class="drama-title">'+esc(x.title)+'</div><div class="meta">'+esc(x.year||'Year unknown')+' · ★ '+x.rating.toFixed(1)+'/10</div><div class="runtime-meta">'+(x.type==='tv'?(x.episodes?x.episodes+' episodes':'Episode count unavailable')+(x.runtime?' · '+x.runtime+' min/episode':''):(x.runtime?x.runtime+' min':'Runtime unavailable'))+'</div><button class="text-button" type="button" style="margin-top:9px;width:100%" data-catalogue-id="'+Number(x.id)+'" data-media-type="'+x.type+'">View all details →</button></div></article>').join('');
+  results.querySelectorAll('[data-catalogue-id]').forEach(el=>{const x=cards.find(c=>String(c.id)===el.dataset.catalogueId);if(el.classList.contains('catalogue-poster')&&x?.poster)el.style.backgroundImage="linear-gradient(#0002,#0005),url('"+x.poster.replace(/'/g,"%27")+"')";el.addEventListener('click',()=>showCatalogueDetails(Number(el.dataset.catalogueId),el.dataset.mediaType));if(el.classList.contains('catalogue-poster'))el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showCatalogueDetails(Number(el.dataset.catalogueId),el.dataset.mediaType)}})});
+ }catch(err){if(requestId!==searchRequestId)return;status.textContent=err.message==='NO_KEY'?'TMDB key is missing in this browser.':'Could not reach TMDB. Check the key and your internet connection.'}
 };
 
 // Show popular Korean dramas immediately on the Home page, before the user types a search.
