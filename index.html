@@ -275,6 +275,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
       <p>Search in English or Russian. Korean-language shows only.</p>
       <div class="home-search"><input id="dramaSearch" placeholder="Search for a K-drama, actor or genre…"><button class="primary" id="searchBtn" type="button" aria-label="Search">⌕</button></div>
       <div id="searchStatus" class="note" aria-live="polite">Search in English or Russian.</div>
+      <div id="searchResults" class="grid" style="margin-top:10px"></div>
     </div>
     <aside class="home-panel hot-panel">
       <div class="eyebrow">HOT TAKES · TRENDING NOW</div><h2>What's hot right now</h2>
@@ -287,8 +288,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
       <div class="recent-watches" id="homeRecentWatches"><div class="recent-empty">Your recently watched dramas will appear here.</div></div>
       <div class="recent-footer"><span><b id="homeEpisodeCount">0</b> episodes watched</span></div>
     </div>
-  <div class="section-head"><h2>Trending in your diary</h2><span class="meta">Your latest discoveries</span></div>
-  <div id="searchResults" class="grid" style="margin-top:12px"></div>
   </div>
   <div class="note">Your diary is saved in this browser. TMDB catalogue details load using the private key already saved on this device.</div>
 </section>
@@ -549,8 +548,9 @@ function russianSeriesName(details){
  const localized=String(ru?.data?.name||'').trim();
  return localized;
 }
-let searchTimer=null;
+let searchTimer=null,searchRequestId=0;
 const runDramaSearch=async()=>{
+ const requestId=++searchRequestId;
  const query=$('dramaSearch').value.trim(),status=$('searchStatus'),results=$('searchResults');
  results.innerHTML='';
  if(!query){status.textContent='Type a title in English or Russian.';return}
@@ -562,6 +562,7 @@ const runDramaSearch=async()=>{
    tmdb('/search/tv',{query,language:'ru-RU',include_adult:'false'}),
    tmdb('/search/tv',{query,language:'en-US',include_adult:'false'})
   ]);
+  if(requestId!==searchRequestId)return;
   const all=[...(ru.results||[]),...(en.results||[])];
   const unique=[...new Map(all.filter(s=>s&&s.original_language==='ko').map(s=>[s.id,s])).values()].slice(0,12);
   if(!unique.length){status.textContent='No Korean-series match found. Try another spelling.';return}
@@ -573,6 +574,7 @@ const runDramaSearch=async()=>{
    ]);
    const ruName=russianSeriesName(ruDetails);const enName=[enDetails.name,s.name].find(x=>x&&!hasHangul(x))||'';return {s,ruName,enName,poster:preferredPoster(ruDetails,enDetails,'w342'),year:(s.first_air_date||ruDetails.first_air_date||'').slice(0,4),rating:Number(s.vote_average||0),episodes:Number(ruDetails.number_of_episodes||enDetails.number_of_episodes||0),runtime:Number((ruDetails.episode_run_time||enDetails.episode_run_time||[])[0]||0)};
   }));
+  if(requestId!==searchRequestId)return;
   status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
   results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
    const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
@@ -583,6 +585,7 @@ const runDramaSearch=async()=>{
    </article>`;
   }).join('');
  }catch(err){
+  if(requestId!==searchRequestId)return;
   status.textContent=err.message==='NO_KEY'?'TMDB key is missing in this browser.':'Could not reach TMDB. Check the key and your internet connection.';
  }
 };
@@ -608,9 +611,9 @@ async function loadInitialCatalogue(){
 $('searchBtn').onclick=runDramaSearch;
 $('dramaSearch').addEventListener('keydown',e=>{if(e.key==='Enter')runDramaSearch()});
 $('dramaSearch').addEventListener('input',()=>{
- clearTimeout(searchTimer);
+ clearTimeout(searchTimer);++searchRequestId;
  const q=$('dramaSearch').value.trim();
- if(q.length>=2)searchTimer=setTimeout(runDramaSearch,500);
+ if(q.length>=2)searchTimer=setTimeout(runDramaSearch,350);
 });
 window.addFromCatalogue=async (id,button)=>{
  if(button){button.disabled=true;button.classList.add('added-button');button.textContent='✓ Added!';}
@@ -743,7 +746,7 @@ window.showActor=async id=>{
 function watchDays(){return JSON.parse(localStorage.getItem(WATCH_DAYS_KEY)||'{}')}
 function episodeAlreadyLogged(dramaId,episode){
  const days=watchDays();
- return Object.values(days).flat().some(entry=>String(entry.id)===String(dramaId)&&!entry.rewatch&&(entry.episodes||[]).some(n=>Number(n)===Number(episode)));
+ return Object.values(days).flat().some(entry=>String(entry.id)===String(dramaId)&&(entry.episodes||[]).some(n=>Number(n)===Number(episode)));
 }
 
 function localDateKey(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
