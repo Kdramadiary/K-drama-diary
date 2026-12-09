@@ -598,6 +598,7 @@ async function loadInitialCatalogue(){
  status.textContent='Loading popular Korean dramas…';
  try{
   const data=await tmdb('/discover/tv',{language:'en-US',with_original_language:'ko',sort_by:'popularity.desc',include_adult:'false',page:1});
+  if(input.value.trim())return;
   const rows=(data.results||[]).slice(0,8);
   if(!rows.length)throw new Error('No results');
   results.innerHTML=rows.map(x=>{
