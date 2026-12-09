@@ -275,7 +275,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 @media(max-width:520px){.history-row{align-items:flex-start;flex-direction:column}.episode-square-wrap{grid-template-columns:repeat(auto-fill,minmax(28px,1fr))}}
 .rewatch-round-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px;font-size:11px;color:var(--muted)}.rewatch-round-select{max-width:100%;background:#211a24;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px}.rewatch-episode-squares{margin-top:7px}
 .actor-credit-clickable{cursor:pointer;transition:transform .18s ease,border-color .18s ease}.actor-credit-clickable:hover,.actor-credit-clickable:focus-visible{transform:translateY(-3px);border-color:var(--accent);outline:none}.actor-credit-clickable:focus-visible{box-shadow:0 0 0 2px var(--accent)}
-.language-switch{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:0 2px;color:#d4c0ca;font-size:11px}.language-switch select{width:100%;border:1px solid #75445d;background:#281a25;color:#fff1f6;border-radius:10px;padding:9px;font:inherit;font-size:12px}.login-side{margin-top:0!important}@media(max-width:700px){.language-switch label{display:none}.language-switch select{padding:8px 3px;font-size:10px;text-align:center}}
+.language-switch{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:0 2px;color:#d4c0ca;font-size:11px}.local-save-note{font-size:9px;line-height:1.35;color:#a98d9c;padding:0 2px}.empty:before{content:"✦";display:block;font-size:26px;color:var(--accent);margin-bottom:9px}.recent-empty:before{content:"♡";display:block;font-size:25px;color:var(--accent);margin-bottom:6px}.loading-state{display:inline-flex!important;align-items:center;gap:9px}.loading-state:before{content:"";width:12px;height:12px;flex:0 0 12px;border:2px solid #75445d;border-top-color:#e9a9c5;border-radius:50%;animation:diarySpin .8s linear infinite}@keyframes diarySpin{to{transform:rotate(360deg)}}.language-switch select{width:100%;border:1px solid #75445d;background:#281a25;color:#fff1f6;border-radius:10px;padding:9px;font:inherit;font-size:12px}.login-side{margin-top:0!important}@media(max-width:700px){.language-switch label{display:none}.language-switch select{padding:8px 3px;font-size:10px;text-align:center}}
 </style>
 </head>
 <body>
@@ -289,7 +289,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
     <button data-view="calendar">▦ <span>Calendar</span></button>
     <button data-view="stats">▥ <span>Statistics</span></button>
   </nav>
-  <div class="language-switch"><label for="siteLanguage" data-i18n="Language">Language</label><select id="siteLanguage" aria-label="Site language"><option value="en">English</option><option value="ru">Русский</option></select></div>
+  <div class="language-switch"><label for="siteLanguage" data-i18n="Language">Language</label><select id="siteLanguage" aria-label="Site language"><option value="en">English</option><option value="ru">Русский</option></select></div><div class="local-save-note" data-i18n="Saved on this device only">Saved on this device only</div>
   <button class="login-side" id="loginBtn" type="button">♙ <span>Log in<br>Sign in</span></button>
 </aside>
 
@@ -404,7 +404,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <footer>Made for your K-drama era ♡ · Your diary is saved in this browser on this device.</footer>
 </div>
 
-<div class="modal" id="loginModal"><div class="form-card" style="width:min(420px,100%)"><div class="form-top"><h2>Sign in</h2><button type="button" class="ghost" id="closeLogin">✕</button></div><p class="note">Choose a provider. Secure sign-in needs OAuth setup before these buttons can connect an account.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="primary provider-login" data-provider="Google">Continue with Google</button><button class="primary provider-login" data-provider="Apple">Continue with Apple</button><button class="primary provider-login" data-provider="VK">Continue with VK</button></div><p class="note">Account sync is not enabled yet; your diary remains saved in this browser.</p></div></div>
+<div class="modal" id="loginModal"><div class="form-card" style="width:min(420px,100%)"><div class="form-top"><h2>Sign in</h2><button type="button" class="ghost" id="closeLogin">✕</button></div><p class="note">Choose a provider. Secure sign-in needs OAuth setup before these buttons can connect an account.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="primary provider-login" data-provider="Google">Continue with Google</button><button class="primary provider-login" data-provider="Apple">Continue with Apple</button><button class="primary provider-login" data-provider="VK">Continue with VK</button></div><p class="note">Cloud sync is not available yet. Your diary is saved only in this browser on this device. Clearing browser data or changing devices may remove access to it, so keep this device data safe.</p></div></div>
 <div class="modal" id="dramaModal">
 <form class="form-card" id="dramaForm">
   <div class="form-top"><h2 id="formTitle">Add a drama</h2><button type="button" class="ghost" id="closeModal">✕</button></div>
@@ -444,7 +444,7 @@ const WATCH_DAYS_KEY='kdrama-watch-days-v1';
 let calendarCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 function logActivity(drama,kind,episodes=0){const log=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||'[]');log.push({month:localDateKey().slice(0,7),id:drama.id,title:drama.title,kind,episodes:Number(episodes)||0,at:Date.now()});localStorage.setItem(ACTIVITY_KEY,JSON.stringify(log));}
 
-function notify(msg){let n=document.getElementById('toast');if(!n){n=document.createElement('div');n.id='toast';n.className='toast';document.body.appendChild(n)}n.textContent=msg;n.hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.hidden=true,3000)}
+function notify(msg){let n=document.getElementById('toast');if(!n){n=document.createElement('div');n.id='toast';n.className='toast';document.body.appendChild(n)}n.textContent=typeof translateUiText==='function'?translateUiText(String(msg)):msg;n.hidden=false;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.hidden=true,3000)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Russian phonetic rendering for Latin-script names (approximate, not official translations).
 function ruName(value){
@@ -963,12 +963,15 @@ const SITE_I18N={
 'My rating (1–10)':'Моя оценка (1–10)','Save progress':'Сохранить прогресс','Описание':'Описание','Актёры':'Актёры',
 'No Korean series or films found.':'Корейские сериалы или фильмы не найдены.','Searching…':'Поиск…','Loading…':'Загрузка…','No results found.':'Ничего не найдено.','Add to Rewatch?':'Добавить в пересмотр?','Remove from Rewatch':'Убрать из пересмотра','YES':'ДА','NO':'НЕТ',
 'Your rewatch shelf is waiting.':'Твоя полка пересмотра ждёт.','In your Library, choose YES under “Add to Rewatch?”':'В библиотеке выбери «ДА» в пункте «Добавить в пересмотр?».',
-'Watch':'Просмотр','Rewatch':'Пересмотр','Original':'Первый просмотр','Film details':'Информация о фильме','Cast':'Актёры'
+'Watch':'Просмотр','Rewatch':'Пересмотр','Original':'Первый просмотр','Film details':'Информация о фильме','Cast':'Актёры',
+'Saved on this device only':'Сохранено только на этом устройстве','Cloud sync is not available yet. Your diary is saved only in this browser on this device. Clearing browser data or changing devices may remove access to it, so keep this device data safe.':'Облачная синхронизация пока недоступна. Дневник хранится только в этом браузере на этом устройстве. Очистка данных браузера или смена устройства может привести к потере доступа к нему.',
+'Loading popular Korean dramas…':'Загрузка популярных корейских дорам…','Loading Russian synopsis, actor photos and series rating…':'Загрузка русского описания, фото актёров и рейтинга…','TMDB connection is unavailable in this browser.':'Подключение к TMDB недоступно в этом браузере.','No Korean series or films found.':'Корейские сериалы и фильмы не найдены.','Your watched episodes will appear here.':'Здесь появятся просмотренные серии.','Your story collection starts here.':'Твоя коллекция историй начинается здесь.','Add your first K-drama to see it appear in your library.':'Добавь первую дораму, и она появится в библиотеке.','Your rewatch shelf is waiting.':'Твоя полка повторного просмотра ждёт.','In your Library, choose YES under “Add to Rewatch?”':'В библиотеке выбери «ДА» в пункте «Добавить в повторный просмотр?».','No additional credits found.':'Других работ не найдено.','No Korean TV credits found for this person.':'У этого актёра не найдено корейских сериалов.','Could not load this actor’s K-dramas. Please try again.':'Не удалось загрузить дорамы этого актёра. Попробуй ещё раз.','Episode count not set yet.':'Количество серий пока не указано.','Your rating and status were saved':'Оценка и статус сохранены','Your rating was saved':'Оценка сохранена','Your diary is saved in this browser on this device.':'Твой дневник хранится в этом браузере на этом устройстве.','View details':'Подробнее','Add to my library':'Добавить в библиотеку','Save progress & rating':'Сохранить прогресс и оценку','Save my progress & rating':'Сохранить прогресс и оценку','Click for details':'Нажми, чтобы узнать подробнее','My library · Click for details':'Моя библиотека · Нажми, чтобы узнать подробнее','In library · click for details':'В библиотеке · нажми, чтобы узнать подробнее','My library':'Моя библиотека','Edit':'Изменить','Delete':'Удалить','Save':'Сохранить','Close':'Закрыть','Date':'Дата','Film':'Фильм','Series':'Сериал'
 };
 const SITE_I18N_EN={};
 for(const [en,ru] of Object.entries(SITE_I18N))SITE_I18N_EN[ru]=en;
 let siteLanguage=localStorage.getItem(SITE_LANGUAGE_KEY)||'en';
 const i18nOriginal=new WeakMap();
+function translateUiText(value){if(siteLanguage!=='ru')return value;let out=String(value);const exact=SITE_I18N[out.trim()];if(exact)return out.replace(out.trim(),exact);const patterns=[[/^You rewatched episode (\\d+) of (.+)$/,'Ты пересмотрел(а) серию $1 из «$2»'],[/^You watched episode (\\d+) of (.+)$/,'Ты посмотрел(а) серию $1 из «$2»'],[/^Rewatch episode (\\d+) removed$/,'Серия $1 удалена из повторного просмотра'],[/^(.+) is already in your library$/,'«$1» уже есть в твоей библиотеке'],[/^Added (.+) to your library!?$/,'«$1» добавлена в библиотеку!'],[/^(.+) added to your library!?$/,'«$1» добавлена в библиотеку!'],[/^\\+(\\d+) rewatch rounds?$/,'+$1 раундов повторного просмотра'],[/^(\\d+) Korean series found$/,'Найдено корейских сериалов: $1']];for(const [re,ru] of patterns){if(re.test(out))return out.replace(re,ru)}return out}
 function translateSite(root=document){
  const dict=siteLanguage==='ru'?SITE_I18N:SITE_I18N_EN;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -977,8 +980,7 @@ function translateSite(root=document){
   const parent=node.parentElement;if(!parent||['SCRIPT','STYLE','OPTION'].includes(parent.tagName))return;
   if(!i18nOriginal.has(node))i18nOriginal.set(node,node.nodeValue);
   const original=i18nOriginal.get(node),key=original.trim();
-  if(dict[key])node.nodeValue=original.replace(key,dict[key]);
-  else if(siteLanguage==='en')node.nodeValue=original;
+  node.nodeValue=translateUiText(original);
  });
  root.querySelectorAll?.('input[placeholder],textarea[placeholder],button[aria-label],select[aria-label]').forEach(el=>{
   ['placeholder','aria-label'].forEach(attr=>{if(!el.hasAttribute(attr))return;const key='i18n-'+attr;if(!el.dataset[key])el.dataset[key]=el.getAttribute(attr);const original=el.dataset[key];el.setAttribute(attr,dict[original]||original)});
@@ -999,10 +1001,12 @@ $('siteLanguage').value=siteLanguage;
 $('siteLanguage').addEventListener('change',e=>setSiteLanguage(e.target.value));
 translateSite();
 const siteI18nObserver=new MutationObserver(records=>records.forEach(record=>{
- if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)translateSite(node);else if(node.nodeType===Node.TEXT_NODE){const dict=siteLanguage==='ru'?SITE_I18N:SITE_I18N_EN;const key=node.nodeValue.trim();if(dict[key]){const original=node.nodeValue;node.nodeValue=original.replace(key,dict[key]);i18nOriginal.set(node,original)}}});
- else if(record.type==='characterData'){const node=record.target;if(!i18nOriginal.has(node))i18nOriginal.set(node,node.nodeValue);const original=i18nOriginal.get(node),key=original.trim(),dict=siteLanguage==='ru'?SITE_I18N:SITE_I18N_EN;if(dict[key])node.nodeValue=original.replace(key,dict[key])}
+ if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)translateSite(node);else if(node.nodeType===Node.TEXT_NODE){const dict=siteLanguage==='ru'?SITE_I18N:SITE_I18N_EN;const original=node.nodeValue;i18nOriginal.set(node,original);node.nodeValue=translateUiText(original);}});
+ else if(record.type==='characterData'){const node=record.target;if(!i18nOriginal.has(node))i18nOriginal.set(node,node.nodeValue);const original=i18nOriginal.get(node);node.nodeValue=translateUiText(original)}
 }));
 siteI18nObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
+function refreshLoadingIndicators(){document.querySelectorAll('.note,.recent-empty,#searchStatus,#calendarHistory').forEach(el=>{const t=(el.textContent||'').trim();el.classList.toggle('loading-state',/^(Loading|Searching|Загрузка|Поиск)/i.test(t))})}
+refreshLoadingIndicators();setInterval(refreshLoadingIndicators,500);
 
 </script>
 </body>
