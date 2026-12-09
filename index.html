@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#171317">
-<title>K-Drama Diary · V26</title>
+<title>K-Drama Diary · V28</title>
 <style>
 :root{--bg:#171317;--panel:#211a20;--panel2:#2b2029;--line:#44313d;--text:#f8edf2;--muted:#bbaab4;--accent:#b65b7d;--accent2:#e6a6bd;--good:#8fc6a4;--gold:#edc477}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#382330 0,transparent 35%),var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
@@ -171,6 +171,67 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
  #calendar .stat{padding:11px}
  #calendar .stat strong{font-size:22px}
  .calendar-day{font-size:10px}
+}
+
+
+/* V28 · Consistent content proportions across every tab */
+.app{
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:22px 32px 30px 196px;
+}
+.app>main{
+  width:100%;
+  max-width:1320px;
+  min-width:0;
+  margin:0 auto;
+}
+.view{width:100%;min-width:0}
+.view>*{min-width:0}
+.view .grid{
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));
+}
+#library .stats{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+}
+#library .library-toolbar{
+  width:100%;
+  min-width:0;
+  flex-wrap:wrap;
+}
+#library .library-toolbar input{
+  flex:1 1 260px;
+  width:auto;
+  min-width:0;
+  max-width:520px;
+}
+#library .library-toolbar select{flex:0 1 auto;min-width:130px}
+#actors .grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
+#stats .auto-stats-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+#calendar .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+#calendar .watch-form-top{grid-template-columns:minmax(0,1fr) minmax(130px,160px)}
+#calendar .form-card,#calendar .hero{width:100%;max-width:100%}
+@media(max-width:1100px){
+  .app{padding:20px 22px 28px 184px}
+  .app>main{max-width:100%}
+  #stats .auto-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stats .auto-stat:nth-child(n){grid-column:span 1}
+}
+@media(max-width:700px){
+  .app{padding:14px 12px 22px 82px}
+  #library .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #library .library-toolbar{align-items:stretch;flex-direction:column}
+  #library .library-toolbar input,#library .library-toolbar select{width:100%;max-width:none;flex:1 1 auto}
+  #calendar .watch-form-top{grid-template-columns:minmax(0,1fr)}
+  #stats .auto-stats-grid{grid-template-columns:minmax(0,1fr)}
+  #stats .auto-stat:nth-child(n){grid-column:span 1}
+  .view .grid{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}
+}
+@media(max-width:420px){
+  .app{padding-left:78px;padding-right:9px}
+  #library .stats{gap:7px}
+  .view .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 </style>
