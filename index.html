@@ -714,7 +714,52 @@ function renderSavedFavorites(){const box=document.getElementById('savedFavorite
 function renderWrapped(){const now=new Date(),card=$('annualRecapCard'),unlock=new Date(now.getFullYear(),11,31);if(now.getMonth()!==11||now.getDate()!==31){card.style.display='none';const days=Math.max(0,Math.ceil((unlock-now)/86400000));$('wrappedTitle').textContent=`${now.getFullYear()} K-Drama Wrapped`;$('wrappedContent').innerHTML=`<div class="recap-unlock"><div class="recap-kicker">Your year, in scenes</div><h2>Something iconic is coming.</h2><div class="recap-big">31.12</div><p>Your annual K-Drama Wrapped unlocks on December 31.</p><div class="recap-chip">${days} days until your reveal</div></div>`;return;}card.style.display='block';const year=now.getFullYear(),log=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||'[]').filter(x=>x.month.startsWith(String(year))),items=dramas.filter(d=>d.status==='Completed'||d.watchedEpisodes>0),episodes=log.reduce((n,x)=>n+(x.episodes||0),0),top=[...items].sort((a,b)=>(b.rating||0)-(a.rating||0))[0],genres={};items.forEach(d=>(d.genres||[]).forEach(g=>genres[g]=(genres[g]||0)+1));const genre=Object.entries(genres).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Mystery';$('wrappedContent').innerHTML=`<div class="recap-hero"><div><div class="recap-kicker">Your ${year} K-Drama Wrapped</div><div class="recap-big">${items.length}</div><div class="recap-sub">dramas in your story this year</div></div>${top?.poster?`<img class="recap-cover" src="${esc(top.poster)}" alt="">`:''}</div><div class="recap-tiles"><div class="recap-tile"><b>${episodes}</b><span>EPISODE UPDATES</span></div><div class="recap-tile"><b>${items.reduce((n,d)=>n+(d.watchedEpisodes||0),0)}</b><span>EPISODES WATCHED</span></div><div class="recap-tile"><b>${esc(genre)}</b><span>YOUR MAIN GENRE</span></div><div class="recap-tile"><b>${top?.rating?top.rating+'/10':'—'}</b><span>TOP RATED DRAMA</span></div></div><div class="recap-strip"><span class="recap-chip">${dramas.filter(d=>d.status==='Completed').length} completed</span><span class="recap-chip">${log.filter(x=>x.kind==='added').length} added this year</span></div><h2 style="margin-top:20px">Your main character era.</h2><p class="recap-sub">${top?`Your highest-rated title was ${esc(dramaDisplayName(top))}.`:'Keep rating dramas to reveal your top title next year.'} Happy K-Drama Wrapped ♡</p>`}
 $('saveFavorites').onclick=()=>{const obj={};[1,2,3].forEach(i=>{obj['d'+i]=$('favDrama'+i).value;obj['favActor'+i]=$('favActor'+i).value;obj['favActress'+i]=$('favActress'+i).value});localStorage.setItem('kdd-faves-v1',JSON.stringify(obj));renderSavedFavorites();notify('Your Top 3 favourites were saved')};
 
-async function loadHotTakes(){const box=$('hotTakesList');if(!box)return;const key=localStorage.getItem('kdrama-tmdb-key-v1');if(!key){box.innerHTML='<span class="note">Search popular titles after your catalogue key is connected.</span>';return;}try{const r=await fetch(`https://api.themoviedb.org/3/trending/tv/week?api_key=${encodeURIComponent(key)}&language=ru-RU`);if(!r.ok)throw new Error('TMDB');const data=await r.json();const rows=(data.results||[]).filter(x=>x.original_language==='ko').slice(0,4);box.innerHTML=rows.length?rows.map(x=>{const title=(x.name||'').trim(),en=(x.original_name||'').trim(),label=title&&!hasHangul(title)?title:(en&&!hasHangul(en)?en:'');if(!label)return '';const img=x.poster_path?`https://image.tmdb.org/t/p/w185${x.poster_path}`:'';return `<a class="hot-item" href="https://www.google.com/search?q=${encodeURIComponent(label+' Korean drama') }" target="_blank" rel="noopener"><img src="${img}" alt=""><span><b>${esc(label)}</b><small>Trending · ${Number(x.vote_average||0).toFixed(1)} / 10</small></span></a>`}).filter(Boolean).join('')||'<span class="note">No trending titles with English or Russian names right now.</span>':'<span class="note">No trending titles found.</span>';}catch(e){box.innerHTML='<span class="note">Trending titles could not load right now. Try again later.</span>';}}
+async function loadHotTakes(){
+ const box=$('hotTakesList');if(!box)return;
+ if(box.dataset.loaded==='true'||box.dataset.loading==='true')return;
+ const key=localStorage.getItem('kdrama-tmdb-key-v1');
+ if(!key){box.innerHTML='<span class="note">Connect your TMDB key to load trending Korean dramas.</span>';return;}
+ box.dataset.loading='true';
+ try{
+  const fetchPage=async(path,params={})=>{
+   const url=new URL('https://api.themoviedb.org/3'+path);
+   url.searchParams.set('api_key',key);
+   Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,String(v)));
+   const response=await fetch(url);
+   if(!response.ok)throw new Error('TMDB returned '+response.status);
+   return response.json();
+  };
+  const found=new Map();
+  // Trending is global, so check several pages before filtering to Korean-language series.
+  for(let page=1;page<=3&&found.size<4;page++){
+   const data=await fetchPage('/trending/tv/week',{language:'ru-RU',page});
+   (data.results||[]).filter(x=>x.original_language==='ko').forEach(x=>found.set(String(x.id),x));
+   if(page>=(data.total_pages||1))break;
+  }
+  // If this week's global trends contain too few Korean shows, fill the list with popular Korean series.
+  if(found.size<4){
+   for(let page=1;page<=2&&found.size<4;page++){
+    const data=await fetchPage('/discover/tv',{language:'ru-RU',with_original_language:'ko',sort_by:'popularity.desc',include_adult:'false',page});
+    (data.results||[]).forEach(x=>found.set(String(x.id),x));
+    if(page>=(data.total_pages||1))break;
+   }
+  }
+  const rows=[...found.values()].slice(0,4);
+  const cards=rows.map(x=>{
+   const ru=String(x.name||'').trim(),en=String(x.original_name||'').trim();
+   const label=ru&&!hasHangul(ru)?ru:(en&&!hasHangul(en)?en:'');
+   if(!label)return '';
+   const img=x.poster_path?'https://image.tmdb.org/t/p/w185'+x.poster_path:'';
+   return `<a class="hot-item" href="https://www.google.com/search?q=${encodeURIComponent(label+' Korean drama')}" target="_blank" rel="noopener">${img?`<img src="${esc(img)}" alt="">`:'<span class="hot-poster-placeholder" aria-hidden="true"></span>'}<span><b>${esc(label)}</b><small>${x._popularFallback?'Popular Korean series':'Trending'} · ${Number(x.vote_average||0).toFixed(1)} / 10</small></span></a>`;
+  }).filter(Boolean);
+  box.innerHTML=cards.length?cards.join(''):'<span class="note">No Korean titles with readable Russian or English names were returned.</span>';
+  box.dataset.loaded='true';
+ }catch(e){
+  box.innerHTML='<span class="note">TMDB could not load Hot Takes ('+esc(e.message||'network error')+'). Check the connection and try again.</span>';
+ }finally{
+  delete box.dataset.loading;
+ }
+}
 
 function renderHomeDashboard(){
  const days=watchDays();
