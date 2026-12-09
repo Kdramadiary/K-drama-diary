@@ -740,7 +740,7 @@ async function loadHotTakes(){
   if(found.size<4){
    for(let page=1;page<=2&&found.size<4;page++){
     const data=await fetchPage('/discover/tv',{language:'ru-RU',with_original_language:'ko',sort_by:'popularity.desc',include_adult:'false',page});
-    (data.results||[]).forEach(x=>found.set(String(x.id),x));
+    (data.results||[]).forEach(x=>{if(!found.has(String(x.id)))x._popularFallback=true;found.set(String(x.id),x)});
     if(page>=(data.total_pages||1))break;
    }
   }
