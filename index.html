@@ -879,7 +879,7 @@ function renderAutoStats(actorMap, genres){
   : `<div class="stat-poster-placeholder">✦</div><div class="auto-drama-copy"><div class="auto-stat-value">—</div><div class="auto-stat-caption">Rate a drama to see your top rated one.</div></div>`;
  const people=[...(actorMap?.values()||[])].filter(p=>safePersonName(p)!=='Unknown actor'&&!/^Actor \d+$/.test(safePersonName(p)));
  $('castTotal').textContent=people.length;
- const pick=(gender)=>people.filter(p=>Number(p.gender)===gender).sort((a,b)=>Number(b.popularity||0)-Number(a.popularity||0))[0];
+ const watchedDramas=p=>(p.dramas||[]).filter(d=>watchEvents().some(e=>String(e.id)===String(d.id)&&e.cycleId==='original')).length;const pick=(gender)=>people.filter(p=>Number(p.gender)===gender).sort((a,b)=>watchedDramas(b)-watchedDramas(a)||String(safePersonName(a)).localeCompare(String(safePersonName(b))))[0];
  const renderPerson=(id,person,role)=>{
   const box=$(id);
   if(!person){box.innerHTML=`<div class="stat-person-placeholder">★</div><span class="auto-stat-caption">No ${role.toLowerCase()} found in your library yet.</span>`;return;}
