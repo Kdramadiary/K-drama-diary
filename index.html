@@ -980,7 +980,7 @@ function translateSite(root=document){
   const parent=node.parentElement;if(!parent||['SCRIPT','STYLE','OPTION'].includes(parent.tagName))return;
   if(!i18nOriginal.has(node))i18nOriginal.set(node,node.nodeValue);
   const original=i18nOriginal.get(node),key=original.trim();
-  node.nodeValue=translateUiText(original);
+  const translated=translateUiText(original);if(node.nodeValue!==translated)node.nodeValue=translated;
  });
  root.querySelectorAll?.('input[placeholder],textarea[placeholder],button[aria-label],select[aria-label]').forEach(el=>{
   ['placeholder','aria-label'].forEach(attr=>{if(!el.hasAttribute(attr))return;const key='i18n-'+attr;if(!el.dataset[key])el.dataset[key]=el.getAttribute(attr);const original=el.dataset[key];el.setAttribute(attr,dict[original]||original)});
@@ -1001,7 +1001,7 @@ $('siteLanguage').value=siteLanguage;
 $('siteLanguage').addEventListener('change',e=>setSiteLanguage(e.target.value));
 translateSite();
 const siteI18nObserver=new MutationObserver(records=>records.forEach(record=>{
- if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)translateSite(node);else if(node.nodeType===Node.TEXT_NODE){const dict=siteLanguage==='ru'?SITE_I18N:SITE_I18N_EN;const original=node.nodeValue;i18nOriginal.set(node,original);node.nodeValue=translateUiText(original);}});
+ if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)translateSite(node);else if(node.nodeType===Node.TEXT_NODE){const dict=siteLanguage==='ru'?SITE_I18N:SITE_I18N_EN;const original=node.nodeValue;i18nOriginal.set(node,original);const translated=translateUiText(original);if(node.nodeValue!==translated)node.nodeValue=translated;}});
  else if(record.type==='characterData'){const node=record.target;if(!i18nOriginal.has(node))i18nOriginal.set(node,node.nodeValue);const original=i18nOriginal.get(node);node.nodeValue=translateUiText(original)}
 }));
 siteI18nObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
