@@ -1,0 +1,22 @@
+{
+  "id": "/K-drama-diary/",
+  "name": "K-Drama Diary",
+  "short_name": "K-Drama Diary",
+  "description": "Your personal Korean drama diary.",
+  "start_url": "/K-drama-diary/",
+  "scope": "/K-drama-diary/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#171317",
+  "theme_color": "#171317",
+  "lang": "en",
+  "categories": ["entertainment", "lifestyle"],
+  "icons": [
+    {
+      "src": "/K-drama-diary/icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
