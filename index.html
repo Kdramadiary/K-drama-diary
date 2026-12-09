@@ -87,6 +87,14 @@ input,textarea{caret-color:var(--accent2)}
 @media(max-width:700px){.dashboard-grid{grid-template-columns:1fr}.hot-panel{grid-column:auto;grid-row:auto}.watch-form-top{grid-template-columns:1fr}.app{padding:14px 12px 22px 82px}.sidebar{width:70px;padding:16px 8px}.brand{font-size:10px;letter-spacing:0}.sidebar nav button{justify-content:center;padding:12px 4px;font-size:17px}.sidebar nav button span,.login-side span{display:none}.login-side{justify-content:center;padding:12px 4px}.dashboard-grid{grid-template-columns:1fr}.spotlight-panel{grid-column:auto}.hero-panel{min-height:300px}.mini-calendar-panel{min-height:290px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
+/* Catalogue sizing and playful press feedback */
+#searchResults{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px;margin-top:10px!important}
+#searchResults .search-result{min-width:0;transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s ease}
+#searchResults .search-result:active,.hot-item:active,.rewatch-toggle:active{transform:scale(.96)}
+#searchResults .catalogue-poster{height:185px;cursor:pointer}
+.hot-item,.rewatch-toggle{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s ease}
+#rewatchGrid .rewatch-toggle{margin-top:8px;width:100%}
+@media(max-width:520px){#searchResults{grid-template-columns:repeat(2,minmax(0,1fr))}#searchResults .catalogue-poster{height:165px}}
 /* V19 · Sakura home, functional watch log, no monthly recap */
 .hero-panel{background-image:linear-gradient(90deg,#100b12f5 0%,#160e17e8 48%,#171018b8 100%),url('https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1400&q=85');background-size:cover;background-position:center}
 .hero-art{display:none}
@@ -249,7 +257,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   <div class="brand">K-Drama<br><span>Diary ♡</span></div>
   <nav>
     <button class="active" data-view="discover">⌂ <span>Home</span></button>
-    <button data-view="library">▣ <span>Library</span></button>
+    <button data-view="library">▣ <span>Library</span></button><button data-view="rewatch">↻ <span>Rewatch</span></button>
     <button data-view="actors">♙ <span>Actors</span></button>
     <button data-view="calendar">▦ <span>Calendar</span></button>
     <button data-view="stats">▥ <span>Statistics</span></button>
@@ -277,7 +285,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   <div class="home-panel recent-panel recent-bottom">
       <div class="recent-head"><div><div class="eyebrow">YOUR RECENT WATCHES</div><h2>Continue watching</h2></div><button class="text-button" type="button" onclick="document.querySelector('[data-view=library]').click()">My library →</button></div>
       <div class="recent-watches" id="homeRecentWatches"><div class="recent-empty">Your recently watched dramas will appear here.</div></div>
-      <div class="recent-footer"><span>🔥 <b id="homeStreak">0 days</b> streak</span><span><b id="homeEpisodeCount">0</b> episodes watched</span></div>
+      <div class="recent-footer"><span><b id="homeEpisodeCount">0</b> episodes watched</span></div>
     </div>
   <div class="section-head"><h2>Trending in your diary</h2><span class="meta">Your latest discoveries</span></div>
   <div id="searchResults" class="grid" style="margin-top:12px"></div>
@@ -302,6 +310,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   <div class="section-head"><h2>My collection</h2><span class="meta">Organised by genre</span></div>
   <div class="grid" id="dramaGrid"></div>
 </section>
+<section class="view" id="rewatch"><div class="hero library-hero"><div class="eyebrow">SECOND WATCH, SAME FEELING</div><h1>Rewatch<br>your favourites.</h1><p>Choose the K-dramas you want to watch again. Only titles enabled here can have an episode logged more than once.</p></div><div class="section-head"><h2>My rewatch list</h2><span class="meta">Organised by genre</span></div><div id="rewatchGrid" class="grid"></div></section>
 
 <section class="view" id="actors">
   <div class="section-head"><h2>My actors</h2><button class="primary" id="addActorBtn">＋ Add actor</button></div>
@@ -494,7 +503,7 @@ function render(){
  }
  renderAutoStats(actorMap,genres);
  $('actorList').innerHTML=actorCards||'<div class="empty"><b>No main cast yet.</b>Add a K-drama and load its cast details.</div>';
- renderCalendar(); renderHomeDashboard();loadHotTakes();
+ renderCalendar(); renderHomeDashboard();renderRewatch();loadHotTakes();
 }
 window.editDrama=id=>openModal(dramas.find(d=>d.id===id));
 window.deleteDrama=id=>{if(confirm('Delete this drama from your diary?')){dramas=dramas.filter(d=>d.id!==id);save();render()}};
@@ -804,7 +813,7 @@ function renderHomeDashboard(){
  const recentIds=[...new Set(all.map(x=>String(x.id)))].slice(0,3);
  const recent=recentIds.map(id=>({drama:dramas.find(d=>String(d.id)===id),entry:all.find(x=>String(x.id)===id)})).filter(x=>x.drama);
  $('homeRecentWatches').innerHTML=recent.length?recent.map(({drama,entry})=>`<article class="recent-watch" onclick="showDramaDetails('${String(drama.id).replace(/'/g,'')}')">${drama.poster?`<img src="${esc(drama.poster)}" alt="">`:'<div style="height:142px;background:#2b2029"></div>'}<b>${esc(dramaDisplayName(drama))}</b><span>Ep. ${entry.episodes.join(', ')} · ${entry.date}</span></article>`).join(''):'<div class="recent-empty">No episodes logged yet. Your latest watches will appear here.</div>';
- $('homeStreak').textContent=`${currentStreak()} day${currentStreak()===1?'':'s'}`;
+ 
 
 }
 
