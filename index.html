@@ -685,7 +685,7 @@ window.addFromCatalogue=async (id,button)=>{
   });
   const title=[enDetails.name,details.name].find(x=>x&&!hasHangul(x))||'K-drama title unavailable';
   const existing=dramas.find(d=>d.tmdbId===id||d.title.toLowerCase()===title.toLowerCase());
-  if(existing){status.textContent=`“${title}” is already in your library.`;if(button){button.disabled=false;button.classList.remove('added-button');button.textContent='✓ Already in library'}return}
+  if(existing){status.textContent=`“${title}” is already in your library.`;notify(title+' is already in your library');if(button){button.disabled=true;button.classList.add('added-button');button.textContent='✓ Already in library'}return}
   const russianTitle=russianSeriesName(details);
   dramas.unshift({
    id:String(Date.now()),tmdbId:id,title,russianTitle,
@@ -712,7 +712,7 @@ window.addCatalogueMovie=async(id,button)=>{
  try{
   const [ru,en]=await Promise.all([tmdb('/movie/'+id,{language:'ru-RU',append_to_response:'credits,translations,images'}),tmdb('/movie/'+id,{language:'en-US',append_to_response:'credits,images'})]);
   const title=[en.title,ru.title,ru.original_title,en.original_title].find(x=>x&&!hasHangul(x))||'Korean film';
-  if(dramas.some(d=>String(d.tmdbId)===String(id))){notify('Already in your library');return}
+  if(dramas.some(d=>String(d.tmdbId)===String(id))){notify(title+' is already in your library');if(button){button.disabled=true;button.classList.add('added-button');button.textContent='✓ Already in library'}return}
   const enCast=en.credits?.cast||[],enById=new Map(enCast.map(p=>[p.id,p]));
   const cast=(ru.credits?.cast||[]).slice(0,8).map(p=>{const ep=enById.get(p.id)||{},r=String(p.name||'').trim(),e=String(ep.name||'').trim();return {name:r&&!hasHangul(r)?r:(e&&!hasHangul(e)?e:String(p.original_name||p.name||'')),image:tmdbImage(p.profile_path||ep.profile_path,'w185'),tmdbPersonId:p.id,gender:p.gender,character:p.character||''}});
   const runtime=Number(ru.runtime||en.runtime||0),poster=preferredPoster(ru,en,'w500')||tmdbImage(ru.poster_path||en.poster_path,'w500');
@@ -797,7 +797,7 @@ window.showDramaDetails=id=>{
    <div class="details-rating">★ ${Number(d.tmdbRating||0).toFixed(1)}/10 <span class="meta">оценка TMDB</span></div>
    ${personal}
    <p class="note">${esc(d.status)} · ${esc(d.genres?.join(', ')||'')}</p>
-   <div class="fields" style="margin-top:14px"><div class="field"><label>My rating (1–10)</label><input id="detailRating" type="number" min="1" max="10" step="0.5" value="${d.rating||''}" placeholder="—"></div><div class="field"><label>Status</label><select id="detailStatus"><option ${d.status==='Plan to watch'?'selected':''}>Plan to watch</option><option ${d.status==='Watching'?'selected':''}>Watching</option><option ${d.status==='Completed'?'selected':''}>Completed</option></select></div></div>${episodeSquaresHTML(d)}<button class="primary" style="margin-top:12px" type="button" onclick="saveQuickRecord('${d.id}')">Save progress & rating</button>
+   <div class="fields" style="margin-top:14px"><div class="field"><label>My rating (1–10)</label><input id="detailRating" type="number" min="1" max="10" step="0.5" value="${d.rating||''}" placeholder="—"></div><div class="field"><label>Status</label><select id="detailStatus"><option ${d.status==='Plan to watch'?'selected':''}>Plan to watch</option><option ${d.status==='Watching'?'selected':''}>Watching</option><option ${d.status==='Completed'?'selected':''}>Completed</option></select></div></div>${episodeSquaresHTML(d)}<button id="saveProgressRatingBtn" class="primary" style="margin-top:12px" type="button" onclick="saveQuickRecord('${d.id}')">Save progress & rating</button>
   </div></div>
   <section class="details-section"><h3>Описание</h3><div class="details-overview" lang="ru">${esc(d.synopsisRu||'Описание на русском пока недоступно.')}</div></section>
   <section class="details-section"><h3>Актёры</h3><div class="cast-gallery">${castHtml}</div></section>`;
@@ -810,7 +810,7 @@ $('detailsModal').addEventListener('click',e=>{if(e.target===$('detailsModal'))c
 
 
 function saveCatalogueRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('catalogueRating').value)||0;if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}d.rating=rating;save();render();notify('Your rating was saved');showDramaDetails(id)}
-function saveQuickRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('detailRating').value)||0;if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}d.rating=rating;d.status=$('detailStatus').value;syncEpisodeCounts();logActivity(d,'progress',d.watchedEpisodes);save();render();notify('Your rating and status were saved');showDramaDetails(id)}
+function saveQuickRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('detailRating').value)||0;if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}d.rating=rating;d.status=$('detailStatus').value;syncEpisodeCounts();logActivity(d,'progress',d.watchedEpisodes);save();render();notify('Your rating and status were saved');showDramaDetails(id);const savedButton=$('saveProgressRatingBtn');if(savedButton){savedButton.classList.add('added-button');savedButton.textContent='✓ Saved!'}}
 window.addCreditDrama=async (id,button)=>{await window.addFromCatalogue(id,button);if(button?.classList.contains('added-button'))button.textContent='✓ In library';};
 window.showActor=async id=>{
  const all=dramas.flatMap(d=>(d.castDetails||[]).map(p=>({...p,drama:d})));
