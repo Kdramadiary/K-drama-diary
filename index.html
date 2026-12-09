@@ -555,10 +555,10 @@ const runDramaSearch=async()=>{
   status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
   results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
    const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
-    <div class="poster" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</div>
+    <div class="poster catalogue-poster" role="button" tabindex="0" aria-label="View details for ${esc(display)}" onclick="showCatalogueDetails(${Number(s.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showCatalogueDetails(${Number(s.id)})}" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</div>
     <div class="drama-body"><div class="drama-title">${esc(display)}</div>
     <div class="meta">${esc(year||'Year unknown')} · ★ ${rating.toFixed(1)}/10</div><div class="runtime-meta">${episodes?`${episodes} episodes`: 'Episode count unavailable'}${runtime?` · ${runtime} min/episode · ${(episodes*runtime/60).toFixed(1)} total hours`:''}</div>
-    <button class="primary add-library-btn" style="margin-top:9px;width:100%;padding:9px 10px;font-size:12px" onclick="addFromCatalogue(${Number(s.id)},this)">＋ Add to my library</button></div>
+    <button class="text-button" type="button" style="margin-top:9px;width:100%" onclick="showCatalogueDetails(${Number(s.id)})">View all details →</button></div>
    </article>`;
   }).join('');
  }catch(err){
@@ -616,6 +616,43 @@ window.addFromCatalogue=async (id,button)=>{
   if(button){button.disabled=false;button.classList.remove('added-button');button.textContent='＋ Add to my library'}
   status.textContent='Could not load this drama. Check your TMDB API key and try again.';
  }
+};
+window.showCatalogueDetails=async id=>{
+ const status=$('searchStatus');
+ status.textContent='Loading full drama details from TMDB…';
+ try{
+  const [details,enDetails]=await Promise.all([
+   tmdb(`/tv/${id}`,{language:'ru-RU',append_to_response:'credits,translations,images'}),
+   tmdb(`/tv/${id}`,{language:'en-US',append_to_response:'credits,images'})
+  ]);
+  const enCast=(enDetails.credits?.cast||[]);
+  const enById=new Map(enCast.map(p=>[p.id,p]));
+  const cast=(details.credits?.cast||[]).slice(0,10).map(p=>{
+   const ep=enById.get(p.id)||{};
+   const ru=String(p.name||'').trim(),en=String(ep.name||'').trim();
+   return {name:ru&&!hasHangul(ru)?ru:(en&&!hasHangul(en)?en:String(p.original_name||p.name||'')),character:p.character||'',image:tmdbImage(p.profile_path||ep.profile_path,'w185')};
+  });
+  const title=russianSeriesName(details)||[enDetails.name,details.name].find(x=>x&&!hasHangul(x))||'K-drama';
+  const poster=preferredPoster(details,enDetails,'w500');
+  const episodes=Number(details.number_of_episodes||enDetails.number_of_episodes||0);
+  const runtime=Number((details.episode_run_time||enDetails.episode_run_time||[])[0]||0);
+  const rating=Number(details.vote_average||enDetails.vote_average||0);
+  const genres=(details.genres||enDetails.genres||[]).map(g=>g.name).filter(Boolean);
+  const existing=dramas.some(d=>String(d.tmdbId)===String(id));
+  const castHtml=cast.length?cast.map(p=>`<div class="cast-person">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`:'<div class="cast-photo-placeholder"></div>'}<b>${esc(p.name)}</b>${p.character&&!hasHangul(p.character)?`<span>${esc(p.character)}</span>`:''}</div>`).join(''):'<p class="note">Cast information is not available yet.</p>';
+  $('detailsTitle').textContent=title;
+  $('detailsContent').innerHTML=`
+   <div class="details-hero">${poster?`<img class="details-poster" src="${esc(poster)}" alt="${esc(title)} poster">`:'<div class="details-poster"></div>'}<div>
+    <div class="meta">${esc((details.first_air_date||enDetails.first_air_date||'').slice(0,4)||'Year unknown')} · ${episodes||'—'} episodes${runtime?` · ${runtime} min/episode`:''}</div>
+    <div class="details-rating">★ ${rating.toFixed(1)}/10 <span class="meta">TMDB rating</span></div>
+    <p class="note">${esc(genres.join(', ')||'Genres unavailable')}</p>
+    ${existing?'<p class="note">Already in your library.</p>':`<button class="primary" style="margin-top:12px" type="button" onclick="addFromCatalogue(${Number(id)},this);">＋ Add to my library</button>`}
+   </div></div>
+   <section class="details-section"><h3>Описание</h3><div class="details-overview" lang="ru">${esc(russianOverview(details))}</div></section>
+   <section class="details-section"><h3>Актёры</h3><div class="cast-gallery">${castHtml}</div></section>`;
+  $('detailsModal').classList.add('open');
+  status.textContent='Full drama details loaded.';
+ }catch(e){status.textContent='Could not load full drama details. Check TMDB connection and try again.';}
 };
 window.showDramaDetails=id=>{
  const d=dramas.find(x=>x.id===id);if(!d)return;
