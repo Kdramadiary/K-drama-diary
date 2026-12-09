@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#171317">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="K-Drama Diary">
+<link rel="apple-touch-icon" href="./icons/app-icon.svg">
 <title>K-Drama Diary · V28</title>
 <style>
 :root{--bg:#171317;--panel:#211a20;--panel2:#2b2029;--line:#44313d;--text:#f8edf2;--muted:#bbaab4;--accent:#b65b7d;--accent2:#e6a6bd;--good:#8fc6a4;--gold:#edc477}
@@ -1043,6 +1048,8 @@ siteI18nObserver.observe(document.body,{childList:true,subtree:true,characterDat
 function refreshLoadingIndicators(){document.querySelectorAll('.note,.recent-empty,#searchStatus,#calendarHistory').forEach(el=>{const t=(el.textContent||'').trim();el.classList.toggle('loading-state',/^(Loading|Searching|Загрузка|Поиск)/i.test(t))})}
 refreshLoadingIndicators();setInterval(refreshLoadingIndicators,500);
 
+
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('PWA setup unavailable:',err)));}
 </script>
 </body>
 </html>
