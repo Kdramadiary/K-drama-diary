@@ -1,4 +1,4 @@
-# K-Drama Diary — V5
+# K-Drama Diary — V6
 
 ## What changed
 - Replaced TVmaze search with TMDB, which supports localized TV-series data, Russian descriptions, cast/credits and actor profile images.
