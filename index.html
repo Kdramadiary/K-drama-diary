@@ -571,6 +571,25 @@ const runDramaSearch=async()=>{
   status.textContent=err.message==='NO_KEY'?'TMDB key is missing in this browser.':'Could not reach TMDB. Check the key and your internet connection.';
  }
 };
+
+// Show popular Korean dramas immediately on the Home page, before the user types a search.
+async function loadInitialCatalogue(){
+ const results=$('searchResults'),status=$('searchStatus'),input=$('dramaSearch');
+ if(!results||!status||!input||input.value.trim()||results.dataset.initialLoaded==='true')return;
+ if(!tmdbKey()){status.textContent='TMDB connection is unavailable in this browser.';return;}
+ status.textContent='Loading popular Korean dramas…';
+ try{
+  const data=await tmdb('/discover/tv',{language:'en-US',with_original_language:'ko',sort_by:'popularity.desc',include_adult:'false',page:1});
+  const rows=(data.results||[]).slice(0,8);
+  if(!rows.length)throw new Error('No results');
+  results.innerHTML=rows.map(x=>{
+   const title=String(x.name||x.original_name||'K-drama'),poster=tmdbImage(x.poster_path,'w342');
+   return `<article class="card search-result"><div class="poster catalogue-poster" role="button" tabindex="0" aria-label="View details for ${esc(title)}" onclick="showCatalogueDetails(${Number(x.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showCatalogueDetails(${Number(x.id)})}" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(title)}</div><div class="drama-body"><div class="drama-title">${esc(title)}</div><div class="meta">${esc((x.first_air_date||'').slice(0,4)||'Year unknown')} · ★ ${Number(x.vote_average||0).toFixed(1)}/10</div><button class="text-button" type="button" style="margin-top:9px;width:100%" onclick="showCatalogueDetails(${Number(x.id)})">View all details →</button></div></article>`;
+  }).join('');
+  results.dataset.initialLoaded='true';status.textContent='Popular Korean dramas · Search above to find a specific series.';
+ }catch(e){status.textContent='Could not load Korean dramas. Check the TMDB connection and refresh the page.';}
+}
+
 $('searchBtn').onclick=runDramaSearch;
 $('dramaSearch').addEventListener('keydown',e=>{if(e.key==='Enter')runDramaSearch()});
 $('dramaSearch').addEventListener('input',()=>{
@@ -760,48 +779,22 @@ $('saveFavorites').onclick=()=>{const obj={};[1,2,3].forEach(i=>{obj['d'+i]=$('f
 async function loadHotTakes(){
  const box=$('hotTakesList');if(!box)return;
  if(box.dataset.loaded==='true'||box.dataset.loading==='true')return;
- const key=localStorage.getItem('kdrama-tmdb-key-v1');
- if(!key){box.innerHTML='<span class="note">Connect your TMDB key to load trending Korean dramas.</span>';return;}
+ const key=tmdbKey();if(!key){box.innerHTML='<span class="note">TMDB connection is unavailable in this browser.</span>';return;}
  box.dataset.loading='true';
  try{
-  const fetchPage=async(path,params={})=>{
-   const url=new URL('https://api.themoviedb.org/3'+path);
-   url.searchParams.set('api_key',key);
-   Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,String(v)));
-   const response=await fetch(url);
-   if(!response.ok)throw new Error('TMDB returned '+response.status);
-   return response.json();
-  };
-  const found=new Map();
-  // Trending is global, so check several pages before filtering to Korean-language series.
-  for(let page=1;page<=3&&found.size<4;page++){
-   const data=await fetchPage('/trending/tv/week',{language:'ru-RU',page});
-   (data.results||[]).filter(x=>x.original_language==='ko').forEach(x=>found.set(String(x.id),x));
-   if(page>=(data.total_pages||1))break;
-  }
-  // If this week's global trends contain too few Korean shows, fill the list with popular Korean series.
-  if(found.size<4){
-   for(let page=1;page<=2&&found.size<4;page++){
-    const data=await fetchPage('/discover/tv',{language:'ru-RU',with_original_language:'ko',sort_by:'popularity.desc',include_adult:'false',page});
-    (data.results||[]).forEach(x=>{if(!found.has(String(x.id)))x._popularFallback=true;found.set(String(x.id),x)});
-    if(page>=(data.total_pages||1))break;
-   }
-  }
-  const rows=[...found.values()].slice(0,4);
+  // Discover Korean-language shows directly; this is more reliable than filtering global trends.
+  const data=await tmdb('/discover/tv',{language:'en-US',with_original_language:'ko',sort_by:'popularity.desc',include_adult:'false',page:1});
+  const rows=(data.results||[]).filter(x=>x.poster_path).slice(0,5);
   const cards=rows.map(x=>{
-   const ru=String(x.name||'').trim(),en=String(x.original_name||'').trim();
-   const label=ru&&!hasHangul(ru)?ru:(en&&!hasHangul(en)?en:'');
-   if(!label)return '';
-   const img=x.poster_path?'https://image.tmdb.org/t/p/w185'+x.poster_path:'';
-   return `<button class="hot-item" type="button" onclick="showCatalogueDetails(${Number(x.id)})" aria-label="View details for ${esc(label)}">${img?`<img src="${esc(img)}" alt="">`:'<span class="hot-poster-placeholder" aria-hidden="true"></span>'}<span><b>${esc(label)}</b><small>${x._popularFallback?'Popular Korean series':'Trending'} · ${Number(x.vote_average||0).toFixed(1)} / 10</small></span></button>`;
-  }).filter(Boolean);
-  box.innerHTML=cards.length?cards.join(''):'<span class="note">No Korean titles with readable Russian or English names were returned.</span>';
-  box.dataset.loaded='true';
+   const title=String(x.name||x.original_name||'K-drama');
+   const img=tmdbImage(x.poster_path,'w185');
+   return `<button class="hot-item" type="button" onclick="showCatalogueDetails(${Number(x.id)})" aria-label="View details for ${esc(title)}"><img src="${esc(img)}" alt="" loading="lazy"><span><b>${esc(title)}</b><small>Popular Korean series · ${Number(x.vote_average||0).toFixed(1)} / 10</small></span></button>`;
+  });
+  if(!cards.length)throw new Error('No Korean dramas were returned');
+  box.innerHTML=cards.join('');box.dataset.loaded='true';
  }catch(e){
-  box.innerHTML='<span class="note">TMDB could not load Hot Takes ('+esc(e.message||'network error')+'). Check the connection and try again.</span>';
- }finally{
-  delete box.dataset.loading;
- }
+  box.innerHTML='<span class="note">Could not load Hot Takes. Check the TMDB connection and refresh the page.</span>';
+ }finally{delete box.dataset.loading;}
 }
 
 function renderHomeDashboard(){
@@ -850,6 +843,7 @@ function renderInsights(){
 if($('watchDate')){$('watchDate').value=localDateKey();$('watchDate').max=localDateKey();}$('watchDate')?.addEventListener('change',()=>{const v=$('watchDate').value;if(v&&v<=localDateKey()){const d=new Date(v+'T12:00:00');calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);renderCalendar()}});
 render();
 renderWrapped();
+loadInitialCatalogue();
 refreshLocalizedPosters();
 </script>
 </body>
