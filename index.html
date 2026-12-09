@@ -725,7 +725,7 @@ window.showCatalogueDetails=async id=>{
     <div class="meta">${esc((details.first_air_date||enDetails.first_air_date||'').slice(0,4)||'Year unknown')} · ${episodes||'—'} episodes${runtime?` · ${runtime} min/episode`:''}</div>
     <div class="details-rating">★ ${rating.toFixed(1)}/10 <span class="meta">TMDB rating</span></div>
     <p class="note">${esc(genres.join(', ')||'Genres unavailable')}</p>
-    ${existingDrama?`<p class="note">Already in your library · ${Number(existingDrama.watchedEpisodes||0)} episodes watched</p><p class="note">Your rating: ${existingDrama.rating?Number(existingDrama.rating).toFixed(1)+'/10':'Not rated yet'}</p><div class="fields" style="margin-top:12px"><div class="field"><label>Episodes watched</label><input id="catalogueProgress" type="number" min="0" max="${Number(existingDrama.episodes||episodes||999)}" value="${Number(existingDrama.watchedEpisodes||0)}"></div><div class="field"><label>Your rating (1–10)</label><input id="catalogueRating" type="number" min="1" max="10" step="0.5" value="${existingDrama.rating||''}" placeholder="—"></div></div><button class="primary" style="margin-top:12px" type="button" onclick="saveCatalogueRecord('${esc(existingDrama.id)}')">Save my progress & rating</button>`:`<button class="primary" style="margin-top:12px" type="button" onclick="addFromCatalogue(${Number(id)},this);">＋ Add to my library</button>`}
+    ${existingDrama?`<p class="note">Already in your library · ${Number(existingDrama.watchedEpisodes||0)} episodes watched</p><p class="note">Your rating: ${existingDrama.rating?Number(existingDrama.rating).toFixed(1)+'/10':'Not rated yet'}</p><div class="fields" style="margin-top:12px"><div class="field"><label>Your rating (1–10)</label><input id="catalogueRating" type="number" min="1" max="10" step="0.5" value="${existingDrama.rating||''}" placeholder="—"></div></div><h3 style="margin-top:16px">Episodes</h3>${episodeSquaresHTML(existingDrama)}<button class="primary" style="margin-top:12px" type="button" onclick="saveCatalogueRecord('${esc(existingDrama.id)}')">Save my progress & rating</button>`:`<button class="primary" style="margin-top:12px" type="button" onclick="addFromCatalogue(${Number(id)},this);">＋ Add to my library</button>`}
    </div></div>
    <section class="details-section"><h3>Описание</h3><div class="details-overview" lang="ru">${esc(russianOverview(details))}</div></section>
    <section class="details-section"><h3>Актёры</h3><div class="cast-gallery">${castHtml}</div></section>`;
@@ -771,14 +771,7 @@ $('loginBtn').onclick=()=>$('loginModal').classList.add('open');$('closeLogin').
 $('detailsModal').addEventListener('click',e=>{if(e.target===$('detailsModal'))closeDetailsModal()});
 
 
-function saveCatalogueRecord(id){
- const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;
- const progress=Math.max(0,Number($('catalogueProgress').value)||0),rating=Number($('catalogueRating').value)||0;
- if(d.episodes&&progress>d.episodes){notify('Episodes watched cannot exceed the total episode count');return}
- if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}
- d.watchedEpisodes=progress;d.rating=rating;d.status=d.episodes&&progress>=d.episodes?'Completed':(progress>0?'Watching':d.status);
- logActivity(d,'progress',progress);save();render();notify('Your progress and rating were saved');showDramaDetails(id);
-}
+function saveCatalogueRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('catalogueRating').value)||0;if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}d.rating=rating;save();render();notify('Your rating was saved');showDramaDetails(id)}
 function saveQuickRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('detailRating').value)||0;if(rating<0||rating>10){notify('Rating must be between 1 and 10');return}d.rating=rating;d.status=$('detailStatus').value;syncEpisodeCounts();logActivity(d,'progress',d.watchedEpisodes);save();render();notify('Your rating and status were saved');showDramaDetails(id)}
 window.addCreditDrama=async (id,button)=>{await window.addFromCatalogue(id,button);if(button?.classList.contains('added-button'))button.textContent='✓ In library';};
 window.showActor=async id=>{
