@@ -25,7 +25,10 @@ Allowlisted keys:
 
 1. Create an Appwrite Cloud project.
 2. In Project > Platforms, add a Web platform for the exact GitHub Pages hostname: `khaenkoalisa-code.github.io`.
-3. Record the Appwrite endpoint and project ID. These are public client configuration values, not secrets.
+3. Use these public client configuration values for this project:
+   - Endpoint: `https://nyc.cloud.appwrite.io/v1`
+   - Project ID: `6b19d7f8001dde40a3c6`
+   These are public client configuration values, not secrets.
 4. Under Auth > Settings / Social providers, enable Google and Apple and complete each provider's developer-console setup.
 5. Register the callback URL shown by Appwrite with each OAuth provider. Keep provider client secrets and private keys only in Appwrite's provider settings; never put them in this repository.
 
