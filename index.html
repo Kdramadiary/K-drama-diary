@@ -1097,7 +1097,7 @@ $('exportBackup')?.addEventListener('click',()=>{
   const backup=collectDiaryBackup(),blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='k-drama-diary-backup-'+new Date().toISOString().slice(0,10)+'.json';
-  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   $('backupStatus').textContent='Backup downloaded. Keep this file somewhere safe.';
  }catch(err){$('backupStatus').textContent='Could not create the backup. Check available device storage and try again.';console.error(err);}
 });
@@ -1109,15 +1109,28 @@ $('backupFile')?.addEventListener('change',async e=>{
   if(parsed?.format!=='k-drama-diary-backup'||parsed?.version!==1||!parsed.data||typeof parsed.data!=='object'||Array.isArray(parsed.data))throw new Error('This is not a supported K-Drama Diary backup.');
   const allowed=new Set([...BACKUP_KEYS]);
   Object.keys(parsed.data).forEach(key=>{if(!allowed.has(key)&&!/^kdrama-wrapped-opened-\d{4}$/.test(key))throw new Error('The backup contains an unrecognized data field.');});
-  for(const key of BACKUP_KEYS){if(parsed.data[key]!==undefined){if(typeof parsed.data[key]!=='string')throw new Error('The backup file is invalid.');JSON.parse(parsed.data[key]);}}
+  for(const key of BACKUP_KEYS){if(parsed.data[key]!==undefined&&typeof parsed.data[key]!=='string')throw new Error('The backup file is invalid.');}
+  const jsonKeys=BACKUP_KEYS.filter(key=>key!=='kdrama-site-language-v1');
+  for(const key of jsonKeys){if(parsed.data[key]!==undefined)JSON.parse(parsed.data[key]);}
   const listKeys=['kdrama-diary-v1','kdrama-actors-v1','kdrama-activity-v1','kdrama-watch-events-v2'];
   for(const key of listKeys){if(parsed.data[key]!==undefined&&!Array.isArray(JSON.parse(parsed.data[key])))throw new Error('The backup contains invalid diary data.');}
-  if(parsed.data['kdd-faves-v1']!==undefined&&(typeof JSON.parse(parsed.data['kdd-faves-v1'])!=='object'||Array.isArray(JSON.parse(parsed.data['kdd-faves-v1']))))throw new Error('The favourites data is invalid.');
-  if(parsed.data['kdrama-site-language-v1']!==undefined&&!['en','ru'].includes(JSON.parse(parsed.data['kdrama-site-language-v1'])))throw new Error('The language preference is invalid.');
+  if(parsed.data['kdd-faves-v1']!==undefined&&(typeof JSON.parse(parsed.data['kdd-faves-v1'])!=='object'||JSON.parse(parsed.data['kdd-faves-v1'])===null||Array.isArray(JSON.parse(parsed.data['kdd-faves-v1']))))throw new Error('The favourites data is invalid.');
+  if(parsed.data['kdrama-site-language-v1']!==undefined&&!['en','ru'].includes(parsed.data['kdrama-site-language-v1']))throw new Error('The language preference is invalid.');
+  Object.entries(parsed.data).forEach(([key,value])=>{if(key.startsWith('kdrama-wrapped-opened-')&&typeof value!=='string')throw new Error('The yearly recap data is invalid.');});
   if(!confirm('Restore this backup? Matching diary data on this device will be replaced. Your TMDB key will stay untouched.')){e.target.value='';return;}
-  BACKUP_KEYS.forEach(key=>{if(parsed.data[key]!==undefined)localStorage.setItem(key,parsed.data[key]);});
-  for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith('kdrama-wrapped-opened-'))localStorage.removeItem(key);}
-  Object.entries(parsed.data).forEach(([key,value])=>{if(key.startsWith('kdrama-wrapped-opened-'))localStorage.setItem(key,value);});
+  const previous={};
+  [...BACKUP_KEYS].forEach(key=>{previous[key]=localStorage.getItem(key);});
+  const previousWrapped={};for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith('kdrama-wrapped-opened-'))previousWrapped[key]=localStorage.getItem(key);}
+  try{
+   BACKUP_KEYS.forEach(key=>{if(parsed.data[key]!==undefined)localStorage.setItem(key,parsed.data[key]);});
+   for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith('kdrama-wrapped-opened-'))localStorage.removeItem(key);}
+   Object.entries(parsed.data).forEach(([key,value])=>{if(key.startsWith('kdrama-wrapped-opened-'))localStorage.setItem(key,value);});
+  }catch(writeError){
+   BACKUP_KEYS.forEach(key=>{if(previous[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[key]);});
+   for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith('kdrama-wrapped-opened-'))localStorage.removeItem(key);}
+   Object.entries(previousWrapped).forEach(([key,value])=>localStorage.setItem(key,value));
+   throw new Error('Restore could not be completed because device storage is full. Your previous data was restored; free some space and try again.');
+  }
   $('backupStatus').textContent='Backup restored. Reloading your diary…';
   setTimeout(()=>location.reload(),350);
  }catch(err){$('backupStatus').textContent=err.message||'Could not restore this backup.';console.error(err);}
