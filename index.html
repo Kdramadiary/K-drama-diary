@@ -461,6 +461,12 @@ $('dramaForm').onsubmit=e=>{
  const enteredTitle=$('title').value.trim(),enteredRu=$('russianTitle').value.trim();if(hasHangul(enteredTitle)&&!enteredRu){notify('Please enter the title in Russian or English.');return;}const d={id,title:hasHangul(enteredTitle)?'K-drama title unavailable':enteredTitle,russianTitle:hasHangul(enteredRu)?'':enteredRu,year:$('year').value,episodes:+$('episodes').value||0,watchedEpisodes:+$('watchedEpisodes').value||0,days:+$('days').value||0,rating:+$('rating').value||0,status:$('status').value,genres:$('genres').value.split(',').map(x=>x.trim()).filter(Boolean),actors:$('actorsInput').value.split(',').map(x=>x.trim()).filter(Boolean),poster:$('poster').value.trim(),notes:$('notes').value.trim()};
  const i=dramas.findIndex(x=>x.id===id);if(i>=0)dramas[i]=d;else{dramas.unshift(d);logActivity(d,'added',d.watchedEpisodes)}logActivity(d,'updated',d.watchedEpisodes);save();closeModal();render();
 };
+function renderRewatch(){
+ const box=$('rewatchGrid');if(!box)return;
+ const groups={};dramas.forEach(d=>(d.genres?.length?d.genres:['Uncategorized']).forEach(g=>(groups[g]??=[]).push(d)));
+ box.innerHTML=dramas.length?Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0])).map(([genre,items])=>'<h3 class="genre-heading">'+esc(genre)+'</h3>'+items.map(d=>'<article class="card drama"><div class="poster clickable" role="button" tabindex="0" onclick="showDramaDetails(\\''+esc(d.id)+'\\')" '+(d.poster?'style="background-image:linear-gradient(#0002,#0005),url(\\''+esc(d.poster)+'\\')"':'')+'>'+(d.poster?'':esc(dramaDisplayName(d)))+'</div><div class="drama-body"><div class="drama-title">'+esc(dramaDisplayName(d))+'</div><div class="meta">'+Number(d.watchedEpisodes||0)+' episodes watched</div><button class="small rewatch-toggle '+(d.rewatchEnabled?'added-button':'')+'" type="button" onclick="toggleRewatch(\\''+esc(d.id)+'\\')">'+(d.rewatchEnabled?'✓ Rewatch enabled':'＋ Add to Rewatch')+'</button></div></article>').join('')).join(''):'<div class="empty">Add K-dramas to your Library first. They will appear here by genre.</div>';
+}
+window.toggleRewatch=id=>{const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;d.rewatchEnabled=!d.rewatchEnabled;save();renderRewatch();renderCalendar();notify(d.rewatchEnabled?'Added to your Rewatch list':'Removed from your Rewatch list')};
 function render(){
  const q=$('search').value.toLowerCase(),f=$('filter').value,rf=$('ratingFilter')?.value||'all';
  const list=dramas.filter(d=>{const textMatch=(String(d.title||'').toLowerCase().includes(q)||(d.russianTitle||'').toLowerCase().includes(q)||(d.actors||[]).join(' ').toLowerCase().includes(q));const statusMatch=f==='all'||d.status===f;const rating=Number(d.rating)||0;const ratingMatch=rf==='all'||(rf==='unrated'?!rating:rating>0&&Number.isInteger(Number(rf))&&Math.round(rating)===Number(rf));return textMatch&&statusMatch&&ratingMatch;});
@@ -727,6 +733,11 @@ window.showActor=async id=>{
  const html=`<div class="details-hero"><div>${person.image?`<img class="details-poster" style="width:105px;height:140px" src="${esc(person.image)}" alt="">`:''}</div><div><h2>${googleNameLink(safePersonName(person))}</h2><p class="meta">${related.length} drama(s) in your library</p></div></div><h3>In my library</h3><div class="credit-grid">${related.map(d=>`<article class="credit-card">${d.poster?`<img src="${esc(d.poster)}" loading="lazy" alt="">`:'<div style="height:88px;background:var(--panel2)"></div>'}<b>${esc(dramaDisplayName(d))}</b><span>My library</span></article>`).join('')||'<span class="meta">—</span>'}</div><h3 style="margin-top:16px">Series & films</h3><div class="credit-grid">${cards||'<span class="meta">No additional credits found.</span>'}</div>`;
  $('detailsTitle').textContent='Actor profile';$('detailsContent').innerHTML=html;$('detailsModal').classList.add('open')};
 function watchDays(){return JSON.parse(localStorage.getItem(WATCH_DAYS_KEY)||'{}')}
+function episodeAlreadyLogged(dramaId,episode){
+ const days=watchDays();
+ return Object.values(days).flat().some(entry=>String(entry.id)===String(dramaId)&&!entry.rewatch&&(entry.episodes||[]).some(n=>Number(n)===Number(episode)));
+}
+
 function localDateKey(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function activeWatchDateSet(){
  const days=watchDays(),libraryIds=new Set(dramas.map(d=>String(d.id))),set=new Set();
@@ -763,10 +774,32 @@ function renderCalendar(){
 }
 $('prevMonth').onclick=()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1);renderCalendar()};$('nextMonth').onclick=()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar()};
 $('logWatchBtn').onclick=()=>{
- const d=dramas.find(x=>x.id===$('watchDramaSelect').value);if(!d){notify('Add a K-drama to your library first');return}
+ const d=dramas.find(x=>String(x.id)===$('watchDramaSelect').value);if(!d){notify('Add a K-drama to your library first');return}
  const nums=[...new Set(($('watchEpisodeNumbers').value.match(/\d+/g)||[]).map(Number).filter(n=>n>0&&(!d.episodes||n<=d.episodes)))].sort((a,b)=>a-b);if(!nums.length){notify('Enter at least one valid episode number');return}
- const key=$('watchDate').value||localDateKey(),days=watchDays();days[key]??=[];let entry=days[key].find(x=>x.id===d.id);if(!entry){entry={id:d.id,title:d.title,episodes:[]};days[key].push(entry)}const fresh=nums.filter(n=>!entry.episodes.includes(n));if(!fresh.length){notify('Those episodes are already logged for today');return}entry.episodes=[...new Set([...entry.episodes,...fresh])].sort((a,b)=>a-b);localStorage.setItem(WATCH_DAYS_KEY,JSON.stringify(days));const totalLogged=Object.values(days).flat().filter(x=>String(x.id)===String(d.id)).reduce((n,x)=>n+(x.episodes||[]).length,0);d.watchedEpisodes=Math.max(Number(d.watchedEpisodes||0),totalLogged);if(d.episodes&&d.watchedEpisodes>=d.episodes)d.status='Completed';save();logActivity(d,'watched',fresh.length);
- const stickerCast=(d.castDetails||[]).filter(p=>p.image&&safePersonName(p));const actor=stickerCast[Math.floor(Math.random()*stickerCast.length)];const stickerLines=['You did THAT. 🔥','One more episode? Iconic.','Main character energy ✨','Your watch era is thriving 💗','Plot twist: you are unstoppable.'];const stickerLine=stickerLines[Math.floor(Math.random()*stickerLines.length)];$('stickerOverlayCard').innerHTML=`${actor?.image?`<img style="transform:rotate(${Math.random()*18-9}deg)" src="${esc(actor.image)}" alt="">`:''}<div><b>${stickerLine}</b><span> +${fresh.length} episode(s) logged</span></div>`;const overlay=$('stickerOverlay');overlay.classList.remove('show');void overlay.offsetWidth;overlay.classList.add('show');setTimeout(()=>overlay.classList.remove('show'),1900);$('watchEpisodeNumbers').value='';render();notify(`${fresh.length} episode(s) logged for today`);
+ const key=$('watchDate').value||localDateKey(),days=watchDays();
+ const fresh=d.rewatchEnabled?nums:nums.filter(n=>!episodeAlreadyLogged(d.id,n));
+ if(!fresh.length){notify('This episode was already logged. Enable this drama in Rewatch to log it again.');return}
+ days[key]??=[];
+ if(d.rewatchEnabled){days[key].push({id:d.id,title:dramaDisplayName(d),episodes:fresh.slice(),rewatch:true});}
+ else{
+  let entry=days[key].find(x=>String(x.id)===String(d.id)&&!x.rewatch);
+  if(!entry){entry={id:d.id,title:dramaDisplayName(d),episodes:[]};days[key].push(entry);}
+  entry.episodes=[...new Set([...(entry.episodes||[]),...fresh])].sort((a,b)=>a-b);
+ }
+ localStorage.setItem(WATCH_DAYS_KEY,JSON.stringify(days));
+ if(!d.rewatchEnabled){
+  const all=Object.values(days).flat().filter(x=>String(x.id)===String(d.id)&&!x.rewatch);
+  const unique=[...new Set(all.flatMap(x=>x.episodes||[]))];
+  d.watchedEpisodes=Math.max(Number(d.watchedEpisodes||0),unique.length);
+  if(d.episodes&&d.watchedEpisodes>=d.episodes)d.status='Completed';
+  save();
+ }
+ logActivity(d,d.rewatchEnabled?'rewatched':'watched',fresh.length);
+ const stickerCast=(d.castDetails||[]).filter(p=>p.image&&safePersonName(p));const actor=stickerCast[Math.floor(Math.random()*stickerCast.length)];
+ const stickerLines=['You did THAT. 🔥','One more episode? Iconic.','Main character energy ✨','Your watch era is thriving 💗','Plot twist: you are unstoppable.'];const stickerLine=stickerLines[Math.floor(Math.random()*stickerLines.length)];
+ $('stickerOverlayCard').innerHTML=(actor?.image?'<img style="transform:rotate(4deg)" src="'+esc(actor.image)+'" alt="">':'')+'<div><b>'+stickerLine+'</b><span> +'+fresh.length+' episode(s) '+(d.rewatchEnabled?'rewatched':'logged')+'</span></div>';
+ const overlay=$('stickerOverlay');overlay.classList.remove('show');void overlay.offsetWidth;overlay.classList.add('show');setTimeout(()=>overlay.classList.remove('show'),1900);
+ $('watchEpisodeNumbers').value='';render();notify(fresh.length+' episode(s) '+(d.rewatchEnabled?'rewatched':'logged'));
 };
 function renderMostWatchedPeople(){const box=$('mostWatchedActors');if(!box)return;const map=new Map();dramas.forEach(d=>(d.castDetails||[]).slice(0,8).forEach(p=>{const k=String(p.tmdbPersonId||p.name||'');if(!k)return;const x=map.get(k)||{name:safePersonName(p),count:0,episodes:0,image:p.image||''};x.count+=Number(d.watchedEpisodes||0)>0||d.status==='Completed'?1:0;x.episodes+=Number(d.watchedEpisodes||0);map.set(k,x)}));const top=[...map.values()].filter(x=>x.count||x.episodes).sort((a,b)=>b.episodes-a.episodes||b.count-a.count).slice(0,6);box.innerHTML=top.length?top.map(x=>`<div class="stat" style="display:flex;align-items:center;gap:10px;padding:9px">${x.image?`<img src="${esc(x.image)}" style="width:42px;height:50px;object-fit:cover;border-radius:8px">`:''}<div><strong style="font-size:14px">${esc(x.name)}</strong><span>${x.episodes} episodes across ${x.count} watched dramas</span></div></div>`).join(''):'<p class="note">Log watched episodes to reveal your most-watched cast.</p>'}
 
