@@ -666,8 +666,8 @@ $('dramaSearch').addEventListener('input',()=>{
 });
 window.addFromCatalogue=async (id,button)=>{
  const already=dramas.find(d=>(d.tmdbId!=null&&String(d.tmdbId)===String(id)));
- if(already){notify((already.russianTitle||already.title)+' is already in your library');if(button){button.classList.add('added-button');button.textContent='✓ Already in library';}return}
- if(button){button.classList.add('added-button');button.textContent='✓ Adding…';}
+ if(already){notify((already.russianTitle||already.title)+' is already in your library');if(button){button.classList.add('added-button');button.textContent='✓ Already in library';button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');}return}
+ if(button){button.classList.add('added-button');button.textContent='✓ Adding…';button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');}
  const status=$('searchStatus');
  status.textContent='Loading Russian synopsis, actor photos and series rating…';
  try{
@@ -705,27 +705,27 @@ window.addFromCatalogue=async (id,button)=>{
    notes:''
   });
   logActivity(dramas[0],'added',0);save();render();notify(`Added ${title} to your library`);
-  status.textContent=`Added “${title}” to your library. Tap its poster to see details.`;if(button){button.classList.add('added-button');button.textContent='✓ In your library'}
+  status.textContent=`Added “${title}” to your library. Tap its poster to see details.`;if(button){button.classList.add('added-button');button.textContent='✓ In your library';button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');}
  }catch(err){
-  if(button){button.disabled=false;button.classList.remove('added-button');button.textContent='＋ Add to my library'}
+  if(button){button.disabled=false;button.classList.remove('added-button');button.style.removeProperty('background');button.style.removeProperty('color');button.textContent='＋ Add to my library'}
   status.textContent='Could not load this drama. Check your TMDB API key and try again.';
  }
 };
 window.addCatalogueMovie=async(id,button)=>{
  const already=dramas.find(d=>(d.tmdbId!=null&&String(d.tmdbId)===String(id)));
- if(already){notify((already.russianTitle||already.title)+' is already in your library');if(button){button.classList.add('added-button');button.textContent='✓ Already in library'}return}
- if(button){button.classList.add('added-button');button.textContent='✓ Adding…'}
+ if(already){notify((already.russianTitle||already.title)+' is already in your library');if(button){button.classList.add('added-button');button.textContent='✓ Already in library';button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');}return}
+ if(button){button.classList.add('added-button');button.textContent='✓ Adding…';button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');}
  try{
   const [ru,en]=await Promise.all([tmdb('/movie/'+id,{language:'ru-RU',append_to_response:'credits,translations,images'}),tmdb('/movie/'+id,{language:'en-US',append_to_response:'credits,images'})]);
   const title=[en.title,ru.title,ru.original_title,en.original_title].find(x=>x&&!hasHangul(x))||'Korean film';
-  if(dramas.some(d=>(d.tmdbId!=null&&String(d.tmdbId)===String(id))||String(d.title||'').trim().toLowerCase()===title.trim().toLowerCase())){notify(title+' is already in your library');if(button){button.classList.add('added-button');button.textContent='✓ Already in library'}return}
+  if(dramas.some(d=>(d.tmdbId!=null&&String(d.tmdbId)===String(id))||String(d.title||'').trim().toLowerCase()===title.trim().toLowerCase())){notify(title+' is already in your library');if(button){button.classList.add('added-button');button.textContent='✓ Already in library';button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');}return}
   const enCast=en.credits?.cast||[],enById=new Map(enCast.map(p=>[p.id,p]));
   const cast=(ru.credits?.cast||[]).slice(0,8).map(p=>{const ep=enById.get(p.id)||{},r=String(p.name||'').trim(),e=String(ep.name||'').trim();return {name:r&&!hasHangul(r)?r:(e&&!hasHangul(e)?e:String(p.original_name||p.name||'')),image:tmdbImage(p.profile_path||ep.profile_path,'w185'),tmdbPersonId:p.id,gender:p.gender,character:p.character||''}});
   const runtime=Number(ru.runtime||en.runtime||0),poster=preferredPoster(ru,en,'w500')||tmdbImage(ru.poster_path||en.poster_path,'w500');
   const d={id:String(Date.now()),tmdbId:Number(id),mediaType:'movie',title,russianTitle:String(ru.title||''),synopsisRu:russianOverview(ru),tmdbRating:Number(ru.vote_average||en.vote_average||0),year:String(ru.release_date||en.release_date||'').slice(0,4),episodes:1,episodeRuntime:runtime,watchedEpisodes:0,days:0,rating:0,status:'Plan to watch',genres:(ru.genres||en.genres||[]).map(g=>g.name),actors:cast.map(p=>p.name).filter(Boolean),castDetails:cast,poster,notes:''};
   dramas.unshift(d);logActivity(d,'added',0);save();render();notify('Added '+title+' to your library');
-  $('detailsContent').querySelector('button.primary')?.replaceWith(Object.assign(document.createElement('p'),{className:'note',textContent:'Added to your library'}));
- }catch(e){notify('Could not add this film. Check the TMDB connection.');if(button){button.disabled=false;button.textContent='＋ Add to my library'}}
+  if(button){button.classList.add('added-button');button.textContent='✓ In your library';button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');}
+ }catch(e){notify('Could not add this film. Check the TMDB connection.');if(button){button.disabled=false;button.classList.remove('added-button');button.style.removeProperty('background');button.style.removeProperty('color');button.textContent='＋ Add to my library'}}
 };
 window.showCatalogueMovieDetails=async id=>{
  const status=$('searchStatus');status.textContent='Loading Korean film details…';
