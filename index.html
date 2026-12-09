@@ -1087,8 +1087,8 @@ function collectDiaryBackup(){
  Object.assign(data,wrapped);
  return {format:'k-drama-diary-backup',version:1,createdAt:new Date().toISOString(),data};
 }
-function openBackupModal(){const m=$('backupModal');if(m){m.classList.add('show');m.setAttribute('aria-hidden','false');}}
-function closeBackupModal(){const m=$('backupModal');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true');}}
+function openBackupModal(){const m=$('backupModal');if(m){m.classList.add('open');m.setAttribute('aria-hidden','false');}}
+function closeBackupModal(){const m=$('backupModal');if(m){m.classList.remove('open');m.setAttribute('aria-hidden','true');}}
 $('openBackup')?.addEventListener('click',openBackupModal);
 $('closeBackup')?.addEventListener('click',closeBackupModal);
 $('backupModal')?.addEventListener('click',e=>{if(e.target===$('backupModal'))closeBackupModal();});
