@@ -287,6 +287,26 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 .rewatch-round-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px;font-size:11px;color:var(--muted)}.rewatch-round-select{max-width:100%;background:#211a24;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px}.rewatch-episode-squares{margin-top:7px}
 .actor-credit-clickable{cursor:pointer;transition:transform .18s ease,border-color .18s ease}.actor-credit-clickable:hover,.actor-credit-clickable:focus-visible{transform:translateY(-3px);border-color:var(--accent);outline:none}.actor-credit-clickable:focus-visible{box-shadow:0 0 0 2px var(--accent)}
 .language-switch{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:0 2px;color:#d4c0ca;font-size:11px}.local-save-note{font-size:9px;line-height:1.35;color:#a98d9c;padding:0 2px}.empty:before{content:"✦";display:block;font-size:26px;color:var(--accent);margin-bottom:9px}.recent-empty:before{content:"♡";display:block;font-size:25px;color:var(--accent);margin-bottom:6px}.loading-state{display:inline-flex!important;align-items:center;gap:9px}.loading-state:before{content:"";width:12px;height:12px;flex:0 0 12px;border:2px solid #75445d;border-top-color:#e9a9c5;border-radius:50%;animation:diarySpin .8s linear infinite}@keyframes diarySpin{to{transform:rotate(360deg)}}.language-switch select{width:100%;border:1px solid #75445d;background:#281a25;color:#fff1f6;border-radius:10px;padding:9px;font:inherit;font-size:12px}.login-side{margin-top:0!important}@media(max-width:700px){.language-switch label{display:none}.language-switch select{padding:8px 3px;font-size:10px;text-align:center}.login-language-row{gap:5px}.login-language-row .login-side{padding:9px 6px}}
+
+/* FINAL FIX: actor cards get a full row so names have real horizontal room. */
+#stats .auto-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#stats .auto-stat.person-stat{grid-column:1/-1!important;width:100%;min-width:0}
+#stats .popular-person-content{display:block!important;width:100%!important;min-width:0!important;overflow:visible!important}
+#stats .auto-person-row{display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;gap:18px!important;align-items:center!important;width:100%!important;min-width:0!important}
+#stats .auto-person-photo,#stats .stat-person-placeholder{width:104px!important;height:112px!important;object-fit:cover!important;flex:none!important}
+#stats .auto-person-copy{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;width:100%!important;min-width:0!important;max-width:none!important}
+#stats .auto-person-name,#stats .auto-person-name a{display:block!important;width:100%!important;min-width:0!important;max-width:none!important;font-size:clamp(18px,2vw,25px)!important;line-height:1.2!important;white-space:normal!important;word-break:keep-all!important;overflow-wrap:anywhere!important;letter-spacing:normal!important;writing-mode:horizontal-tb!important}
+#stats .auto-person-sub{display:block!important;width:100%!important;font-size:14px!important;line-height:1.4!important;white-space:normal!important;overflow-wrap:anywhere!important}
+@media(max-width:700px){#stats .auto-stats-grid{grid-template-columns:minmax(0,1fr)!important}#stats .auto-person-row{grid-template-columns:82px minmax(0,1fr)!important;gap:13px!important}#stats .auto-person-photo,#stats .stat-person-placeholder{width:82px!important;height:90px!important}}
+/* Save-state green must override every button theme, including gradient .primary. */
+button#saveCatalogueProgressBtn.added-button,button#saveProgressRatingBtn.added-button{
+ background:#9bd5ad!important;background-image:none!important;color:#183323!important;border:1px solid #c7f0d3!important;
+ box-shadow:0 0 0 3px #8fc6a433!important;opacity:1!important;filter:none!important
+}
+#detailsModal,.modal{overscroll-behavior:contain}
+#detailsModal .details-card,#detailsModal #detailsContent{overflow-x:hidden!important;max-width:100%!important}
+html,body,.app,.app>main{overflow-x:hidden!important}
+::-webkit-scrollbar:horizontal{height:0!important;display:none!important}
 </style>
 </head>
 <body>
@@ -826,8 +846,8 @@ $('loginBtn').onclick=()=>$('loginModal').classList.add('open');$('closeLogin').
 $('detailsModal').addEventListener('click',e=>{if(e.target===$('detailsModal'))closeDetailsModal()});
 
 
-function markButtonSaved(button,label='✓ Saved!'){if(!button)return;button.classList.add('added-button');button.textContent=label;button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');button.style.setProperty('border-color','#c7f0d3','important');button.style.setProperty('box-shadow','0 0 0 3px #8fc6a433','important');button.style.setProperty('opacity','1','important');} function saveCatalogueRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('catalogueRating').value)||0;if(rating<1||rating>10){notify('Rating must be between 1 and 10');return}d.rating=rating;save();render();notify('Your rating was saved');markButtonSaved($('saveCatalogueProgressBtn'))}
-function saveQuickRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('detailRating').value)||0;if(rating<1||rating>10){notify('Rating must be between 1 and 10');return}const button=$('saveProgressRatingBtn');d.rating=rating;d.status=$('detailStatus').value;syncEpisodeCounts();logActivity(d,'progress',d.watchedEpisodes);save();render();notify('Your rating and status were saved');markButtonSaved(button)}
+function markButtonSaved(button,label='✓ Saved!'){if(!button)return;button.classList.add('added-button');button.textContent=label;button.style.setProperty('background','#9bd5ad','important');button.style.setProperty('color','#183323','important');button.style.setProperty('border-color','#c7f0d3','important');button.style.setProperty('box-shadow','0 0 0 3px #8fc6a433','important');button.style.setProperty('opacity','1','important');} function saveCatalogueRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('catalogueRating').value)||0;if(rating<1||rating>10){notify('Rating must be between 1 and 10');return}const button=$('saveCatalogueProgressBtn');markButtonSaved(button);d.rating=rating;save();render();notify('Your rating was saved');}
+function saveQuickRecord(id){const d=dramas.find(x=>String(x.id)===String(id));if(!d)return;const rating=Number($('detailRating').value)||0;if(rating<1||rating>10){notify('Rating must be between 1 and 10');return}const button=$('saveProgressRatingBtn');markButtonSaved(button);d.rating=rating;d.status=$('detailStatus').value;syncEpisodeCounts();logActivity(d,'progress',d.watchedEpisodes);save();render();notify('Your rating and status were saved');}
 window.addCreditDrama=async (id,button)=>{await window.addFromCatalogue(id,button);if(button?.classList.contains('added-button'))button.textContent='✓ In library';};
 window.showActor=async id=>{
  const all=dramas.flatMap(d=>(d.castDetails||[]).map(p=>({...p,drama:d})));
