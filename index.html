@@ -340,6 +340,14 @@ html,body,.app,.app>main{overflow-x:hidden!important}
   .poster{height:160px!important}
   .login-language-row .language-switch select{max-width:88px!important}
 }
+
+/* Interaction feedback: watched episodes and successful add/save actions. */
+.episode-square.watched{background:#72bd8d!important;border:1px solid #c7f0d3!important;color:#102a19!important;box-shadow:0 0 0 2px #72bd8d33,inset 0 0 0 1px #e2ffeb!important;animation:episodePop .24s ease-out}
+.episode-square{transition:background-color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.episode-square:active{transform:scale(.9)}
+button.added-button{background:#9bd5ad!important;color:#183323!important;border-color:#c7f0d3!important;box-shadow:0 0 0 3px #8fc6a433!important;opacity:1!important;animation:savedPop .28s ease-out}
+@keyframes episodePop{0%{transform:scale(.86)}65%{transform:scale(1.09)}100%{transform:scale(1)}}
+@keyframes savedPop{0%{transform:scale(.94);box-shadow:0 0 0 0 #8fc6a400}65%{transform:scale(1.04);box-shadow:0 0 0 5px #8fc6a455}100%{transform:scale(1);box-shadow:0 0 0 3px #8fc6a433}}
 </style>
 </head>
 <body>
