@@ -729,25 +729,65 @@ refreshLocalizedPosters();
 </script>
 
 <script type="module">
-import { Client, Account, OAuthProvider } from 'https://cdn.jsdelivr.net/npm/appwrite@17.0.0/+esm';
+import { Client, Account, OAuthProvider, TablesDB, Permission, Role } from 'https://cdn.jsdelivr.net/npm/appwrite@17.0.0/+esm';
 
 const APPWRITE_ENDPOINT = 'https://nyc.cloud.appwrite.io/v1';
 const APPWRITE_PROJECT_ID = '6b19d7f8001dde40a3c6';
+const APPWRITE_DATABASE_ID = '6b1b2a8b001bc1990c71';
+const APPWRITE_TABLE_ID = '6b1b2ad10011d5d96797';
 const client = new Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID);
 const account = new Account(client);
+const tablesDB = new TablesDB(client);
+const SYNC_KEYS = ['kdrama-diary-v1','kdrama-actors-v1','kdrama-activity-v1','kdrama-watch-days-v1','kdd-faves-v1'];
+let currentUser = null, syncTimer = null, syncBusy = false, syncQueued = false;
+const safeParse = (value, fallback) => { try { return value ? JSON.parse(value) : fallback; } catch (_) { return fallback; } };
+function localDiarySnapshot(){ const data={}; SYNC_KEYS.forEach(key=>{const raw=localStorage.getItem(key);if(raw!==null)data[key]=safeParse(raw,null);}); return data; }
+function mergeDiaryData(localData,cloudData){
+ const merged={...(cloudData||{}),...(localData||{})};
+ const byId=new Map(); [...(cloudData?.['kdrama-diary-v1']||[]),...(localData?.['kdrama-diary-v1']||[])].forEach(d=>{if(d&&d.id!==undefined)byId.set(String(d.id),{...(byId.get(String(d.id))||{}),...d});});
+ merged['kdrama-diary-v1']=[...byId.values()];
+ merged['kdrama-actors-v1']=[...new Set([...(cloudData?.['kdrama-actors-v1']||[]),...(localData?.['kdrama-actors-v1']||[])])];
+ const log=[...(cloudData?.['kdrama-activity-v1']||[]),...(localData?.['kdrama-activity-v1']||[])];
+ merged['kdrama-activity-v1']=[...new Map(log.map((x,i)=>[x?.at?String(x.at)+'|'+String(x.id)+'|'+String(x.kind):JSON.stringify(x)+'|'+i,x])).values()];
+ const localDays=localData?.['kdrama-watch-days-v1']||{}, cloudDays=cloudData?.['kdrama-watch-days-v1']||{}, days={...cloudDays,...localDays};
+ Object.keys({...cloudDays,...localDays}).forEach(day=>{const entries=[...(cloudDays[day]||[]),...(localDays[day]||[])], map=new Map(); entries.forEach(e=>{const id=String(e.id),p=map.get(id)||{...e,episodes:[]};map.set(id,{...p,...e,episodes:[...new Set([...(p.episodes||[]),...(e.episodes||[])])].sort((a,b)=>a-b)});});days[day]=[...map.values()];});
+ merged['kdrama-watch-days-v1']=days;
+ merged['kdd-faves-v1']={...(cloudData?.['kdd-faves-v1']||{}),...(localData?.['kdd-faves-v1']||{})};
+ return merged;
+}
+function applyDiaryData(data){SYNC_KEYS.forEach(key=>{if(Object.prototype.hasOwnProperty.call(data||{},key))localStorage.setItem(key,JSON.stringify(data[key]));});}
+async function syncDiary(showMessage=false){
+ if(!currentUser||syncBusy){if(syncBusy)syncQueued=true;return;} syncBusy=true;
+ try{
+  let row=null; try{row=await tablesDB.getRow({databaseId:APPWRITE_DATABASE_ID,tableId:APPWRITE_TABLE_ID,rowId:currentUser.$id});}catch(e){if(e.code!==404)throw e;}
+  const localData=localDiarySnapshot();
+  if(!row){const payload=JSON.stringify(localData);await tablesDB.createRow({databaseId:APPWRITE_DATABASE_ID,tableId:APPWRITE_TABLE_ID,rowId:currentUser.$id,data:{user_id:currentUser.$id,diary_data:payload},permissions:[Permission.read(Role.user(currentUser.$id)),Permission.update(Role.user(currentUser.$id)),Permission.delete(Role.user(currentUser.$id))]});}
+  else{const cloudData=safeParse(row.diary_data,{}),merged=mergeDiaryData(localData,cloudData),payload=JSON.stringify(merged);applyDiaryData(merged);if(payload!==row.diary_data)await tablesDB.updateRow({databaseId:APPWRITE_DATABASE_ID,tableId:APPWRITE_TABLE_ID,rowId:currentUser.$id,data:{user_id:currentUser.$id,diary_data:payload}});}
+  if(showMessage&&authStatus)authStatus.textContent='Signed in as '+(currentUser.name||currentUser.email)+'. Diary sync is on.';
+ }catch(e){console.error('Diary sync error:',e);if(authStatus)authStatus.textContent='Google sign-in works, but diary sync needs attention: '+(e.message||'check Appwrite columns and permissions');}
+ finally{syncBusy=false;if(syncQueued){syncQueued=false;scheduleDiarySync();}}
+}
+function scheduleDiarySync(){if(!currentUser)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncDiary(false),1200);}
+const originalSetItem=localStorage.setItem.bind(localStorage);
+localStorage.setItem=(key,value)=>{originalSetItem(key,value);if(SYNC_KEYS.includes(String(key))&&currentUser)scheduleDiarySync();};
+window.addEventListener('focus',()=>{if(currentUser)syncDiary(false);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentUser)syncDiary(false);});
 const authStatus = document.getElementById('authStatus');
 const googleButton = document.getElementById('googleLoginBtn');
 const logoutButton = document.getElementById('logoutBtn');
 const loginButton = document.getElementById('loginBtn');
 
 function showSignedIn(user) {
-  if (authStatus) authStatus.textContent = `Signed in as ${user.name || user.email}. Your diary data is still stored on this device until cloud sync is added.`;
+  currentUser = user;
+  if (authStatus) authStatus.textContent = 'Signed in as ' + (user.name || user.email) + '. Connecting diary sync…';
+  syncDiary(true);
   if (googleButton) googleButton.style.display = 'none';
   if (logoutButton) logoutButton.style.display = 'inline-block';
   if (loginButton) loginButton.textContent = 'Account';
 }
 function showSignedOut() {
-  if (authStatus) authStatus.textContent = 'Your diary is still stored in this browser. Google sign-in does not enable cloud sync by itself.';
+  currentUser = null;
+  if (authStatus) authStatus.textContent = 'Your diary is stored in this browser. Sign in with Google to sync it to your account.';
   if (googleButton) googleButton.style.display = 'block';
   if (logoutButton) logoutButton.style.display = 'none';
   if (loginButton) loginButton.textContent = 'Sign in';
