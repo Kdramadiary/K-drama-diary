@@ -729,7 +729,7 @@ refreshLocalizedPosters();
 </script>
 
 <script type="module">
-import { Client, Account, OAuthProvider } from 'https://cdn.jsdelivr.net/npm/appwrite@17.0.0/+esm';
+import { Client, Account, OAuthProvider, TablesDB, Permission, Role } from 'https://cdn.jsdelivr.net/npm/appwrite@30.0.0/+esm';
 
 const APPWRITE_ENDPOINT = 'https://nyc.cloud.appwrite.io/v1';
 const APPWRITE_PROJECT_ID = '6b19d7f8001dde40a3c6';
@@ -737,8 +737,7 @@ const APPWRITE_DATABASE_ID = '6b1b2a8b001bc1990c71';
 const APPWRITE_TABLE_ID = '6b1b2ad10011d5d96797';
 const client = new Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID);
 const account = new Account(client);
-let tablesDB = null, Permission = null, Role = null;
-async function ensureTablesDB(){ if(tablesDB)return; const sdk=await import('https://cdn.jsdelivr.net/npm/appwrite@30.0.0/+esm'); if(!sdk.TablesDB||!sdk.Permission||!sdk.Role)throw new Error('Appwrite TablesDB SDK could not be loaded'); tablesDB=new sdk.TablesDB(client); Permission=sdk.Permission; Role=sdk.Role; }
+const tablesDB = new TablesDB(client);
 const SYNC_KEYS = ['kdrama-diary-v1','kdrama-actors-v1','kdrama-activity-v1','kdrama-watch-days-v1','kdd-faves-v1'];
 let currentUser = null, syncTimer = null, syncBusy = false, syncQueued = false;
 const safeParse = (value, fallback) => { try { return value ? JSON.parse(value) : fallback; } catch (_) { return fallback; } };
@@ -760,8 +759,7 @@ function applyDiaryData(data){SYNC_KEYS.forEach(key=>{if(Object.prototype.hasOwn
 async function syncDiary(showMessage=false){
  if(!currentUser||syncBusy){if(syncBusy)syncQueued=true;return;} syncBusy=true;
  try{
-  await ensureTablesDB();
-  let row=null; try{row=await tablesDB.getRow({databaseId:APPWRITE_DATABASE_ID,tableId:APPWRITE_TABLE_ID,rowId:currentUser.$id});}catch(e){if(e.code!==404)throw e;}
+    let row=null; try{row=await tablesDB.getRow({databaseId:APPWRITE_DATABASE_ID,tableId:APPWRITE_TABLE_ID,rowId:currentUser.$id});}catch(e){if(e.code!==404)throw e;}
   const localData=localDiarySnapshot();
   if(!row){const payload=JSON.stringify(localData);await tablesDB.createRow({databaseId:APPWRITE_DATABASE_ID,tableId:APPWRITE_TABLE_ID,rowId:currentUser.$id,data:{user_id:currentUser.$id,diary_data:payload},permissions:[Permission.read(Role.user(currentUser.$id)),Permission.update(Role.user(currentUser.$id)),Permission.delete(Role.user(currentUser.$id))]});}
   else{const cloudData=safeParse(row.diary_data,{}),merged=mergeDiaryData(localData,cloudData),payload=JSON.stringify(merged);applyDiaryData(merged);if(payload!==row.diary_data)await tablesDB.updateRow({databaseId:APPWRITE_DATABASE_ID,tableId:APPWRITE_TABLE_ID,rowId:currentUser.$id,data:{user_id:currentUser.$id,diary_data:payload}});}
@@ -800,7 +798,11 @@ googleButton?.addEventListener('click', async () => {
     googleButton.disabled = true;
     googleButton.textContent = 'Connecting…';
     const returnTo = window.location.origin + window.location.pathname;
-    await account.createOAuth2Session(OAuthProvider.Google, returnTo, returnTo);
+    await account.createOAuth2Session({
+      provider: OAuthProvider.Google,
+      success: returnTo,
+      failure: returnTo + '?auth=failed'
+    });
   } catch (error) {
     console.error('Google sign-in error:', error);
     if (authStatus) authStatus.textContent = 'Could not start Google sign-in. Check the Appwrite Web platform and Google OAuth settings.';
@@ -820,6 +822,13 @@ logoutButton?.addEventListener('click', async () => {
 });
 
 (async () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('auth') === 'failed') {
+    if (authStatus) authStatus.textContent = 'Google sign-in was declined or misconfigured. Check the Google redirect URI in Appwrite/Google Cloud.';
+    params.delete('auth');
+    const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+    window.history.replaceState({}, '', clean);
+  }
   try {
     const user = await account.get();
     showSignedIn(user);
