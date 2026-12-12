@@ -230,6 +230,14 @@ html, body { width: 100%; max-width: 100%; overflow-x: clip; }
       <p>Search in English or Russian. Korean-language shows only.</p>
       <div class="home-search"><input id="dramaSearch" placeholder="Search for a K-drama, actor or genre…"><button class="primary" id="searchBtn" type="button" aria-label="Search">⌕</button></div>
       <div id="searchStatus" class="note" aria-live="polite">Search in English or Russian.</div>
+      <details class="tmdb-settings" style="margin-top:12px">
+        <summary style="cursor:pointer;color:var(--accent2);font-size:12px">TMDB catalogue settings</summary>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <input id="tmdbKeyInput" type="password" autocomplete="off" placeholder="Paste your TMDB API key" aria-label="TMDB API key" style="flex:1;min-width:220px;background:#130f15;border:1px solid #684054;border-radius:10px;padding:10px;color:white">
+          <button class="primary" id="saveTmdbKey" type="button">Save key</button>
+        </div>
+        <div class="note" id="tmdbKeyStatus" style="margin-top:6px">The key is saved only in this browser and is not uploaded to your diary.</div>
+      </details>
     </div>
     <aside class="home-panel hot-panel">
       <div class="eyebrow">HOT TAKES · TRENDING NOW</div><h2>What's hot right now</h2>
@@ -820,6 +828,25 @@ logoutButton?.addEventListener('click', async () => {
     showSignedOut();
   }
 })();
+
+const tmdbKeyInput=document.getElementById('tmdbKeyInput');
+const tmdbKeyStatus=document.getElementById('tmdbKeyStatus');
+const saveTmdbKeyButton=document.getElementById('saveTmdbKey');
+if(tmdbKeyInput&&tmdbKeyStatus){
+  tmdbKeyStatus.textContent=tmdbKey()?'TMDB key is saved in this browser.':'No TMDB key saved in this browser yet.';
+  saveTmdbKeyButton?.addEventListener('click',()=>{
+    const value=tmdbKeyInput.value.trim();
+    if(!value){tmdbKeyStatus.textContent='Paste your TMDB API key first.';return;}
+    localStorage.setItem(TMDB_KEY_STORE,value);
+    tmdbKeyInput.value='';
+    tmdbKeyStatus.textContent='TMDB key saved in this browser. Refreshing catalogue…';
+    loadHotTakes();
+    refreshLocalizedPosters();
+    const searchStatus=document.getElementById('searchStatus');
+    if(searchStatus)searchStatus.textContent='TMDB is connected. You can search for Korean dramas now.';
+  });
+}
+
 </script>
 
 
