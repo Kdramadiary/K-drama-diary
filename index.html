@@ -212,6 +212,21 @@ html, body { width: 100%; max-width: 100%; overflow-x: clip; }
 @media(max-width:700px){.app{width:calc(100% - 70px);margin-left:70px;padding:14px 12px 22px}.sidebar{width:70px}}
 @media(max-width:420px){.app{width:calc(100% - 70px);padding:12px 9px 20px;margin-left:70px}}
 
+
+/* V29: reliable fixed-sidebar layout; content occupies only the space beside it. */
+.app{box-sizing:border-box!important;width:calc(100% - 184px)!important;max-width:none!important;margin:0 0 0 184px!important;padding:22px clamp(16px,2.2vw,32px) 30px!important;min-width:0!important;overflow-x:clip}
+.app>main,.app main,.app .view{min-width:0;max-width:100%}
+.sidebar{width:184px!important}
+#detailsModal{z-index:1000!important;position:fixed!important;inset:0!important;display:none;align-items:center;justify-content:center;padding:18px!important;overflow-y:auto}
+#detailsModal.open{display:flex!important}
+#detailsModal .details-card{width:min(900px,100%)!important;max-height:calc(100dvh - 36px)!important;overflow-y:auto!important;margin:auto!important}
+.search-result{cursor:pointer}
+.search-result .poster{display:block!important;width:100%!important;min-height:190px!important;pointer-events:auto!important;position:relative!important;z-index:1}
+@media(max-width:700px){
+ .sidebar{width:70px!important}
+ .app{width:calc(100% - 70px)!important;margin-left:70px!important;padding:14px 12px 22px!important}
+}
+@media(max-width:420px){.app{padding:12px 9px 20px!important}}
 </style>
 </head>
 <body>
@@ -552,7 +567,7 @@ const runDramaSearch=async()=>{
   status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
   results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
    const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
-    <button class="poster clickable" type="button" data-catalogue-id="${Number(s.id)}" aria-label="View ${esc(display)} details" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</button>
+    <button class="poster clickable" type="button" data-catalogue-id="${Number(s.id)}" aria-label="View ${esc(display)} details" onclick="window.showCatalogueDetails(${Number(s.id)});return false" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</button>
     <div class="drama-body"><div class="drama-title">${esc(display)}</div>
     <div class="meta">${esc(year||'Year unknown')} · ★ ${rating.toFixed(1)}/10</div><div class="runtime-meta">${episodes?`${episodes} episodes`: 'Episode count unavailable'}${runtime?` · ${runtime} min/episode · ${(episodes*runtime/60).toFixed(1)} total hours`:''}</div>
     <button class="primary add-library-btn" style="margin-top:9px;width:100%;padding:9px 10px;font-size:12px" onclick="addFromCatalogue(${Number(s.id)},this)">＋ Add to my library</button></div>
@@ -564,9 +579,12 @@ const runDramaSearch=async()=>{
 };
 const searchResultsEl=$('searchResults');
 searchResultsEl.addEventListener('click',e=>{
- const posterButton=e.target.closest('button[data-catalogue-id]');
- if(!posterButton||!searchResultsEl.contains(posterButton))return;
- e.preventDefault();e.stopPropagation();
+ const resultCard=e.target.closest('.search-result');
+ if(!resultCard||!searchResultsEl.contains(resultCard))return;
+ const posterButton=resultCard.querySelector('[data-catalogue-id]');
+ if(!posterButton)return;
+ if(e.target.closest('.add-library-btn'))return;
+ e.preventDefault();
  const id=Number(posterButton.dataset.catalogueId);
  if(Number.isFinite(id)&&id>0)window.showCatalogueDetails(id);
 });
