@@ -509,21 +509,31 @@ const runDramaSearch=async()=>{
  if(!tmdbKey()){status.textContent='TMDB key is missing in this browser. Add it once using the browser console, then refresh.';return}
  status.textContent='Searching TMDB for Korean dramas…';
  try{
-  const [ru,en]=await Promise.all([
+  const [ru,en,defaultResults]=await Promise.all([
    tmdb('/search/tv',{query,language:'ru-RU',include_adult:'false'}),
-   tmdb('/search/tv',{query,language:'en-US',include_adult:'false'})
+   tmdb('/search/tv',{query,language:'en-US',include_adult:'false'}),
+   tmdb('/search/tv',{query,include_adult:'false'})
   ]);
-  const all=[...(ru.results||[]),...(en.results||[])];
-  const unique=[...new Map(all.filter(s=>s&&s.original_language==='ko').map(s=>[s.id,s])).values()].slice(0,12);
-  if(!unique.length){status.textContent='No Korean-series match found. Try another spelling.';return}
-  status.textContent=`Found ${unique.length} Korean drama(s). Loading English and Russian titles…`;
-  const bilingual=await Promise.all(unique.map(async s=>{
-   const [ruDetails,enDetails]=await Promise.all([
-    tmdb(`/tv/${s.id}`,{language:'ru-RU',append_to_response:'images,translations'}),
-    tmdb(`/tv/${s.id}`,{language:'en-US',append_to_response:'images'})
-   ]);
-   const ruName=russianSeriesName(ruDetails);const enName=[enDetails.name,s.name].find(x=>x&&!hasHangul(x))||'';return {s,ruName,enName,poster:preferredPoster(ruDetails,enDetails,'w342'),year:(s.first_air_date||ruDetails.first_air_date||'').slice(0,4),rating:Number(s.vote_average||0),episodes:Number(ruDetails.number_of_episodes||enDetails.number_of_episodes||0),runtime:Number((ruDetails.episode_run_time||enDetails.episode_run_time||[])[0]||0)};
+  const all=[...(ru.results||[]),...(en.results||[]),...(defaultResults.results||[])];
+  const unique=[...new Map(all.filter(x=>x&&x.id).map(x=>[x.id,x])).values()].slice(0,20);
+  if(!unique.length){status.textContent='TMDB returned no title matches. Try a shorter title or check the spelling.';return}
+  status.textContent='Checking matching titles for Korean-language series…';
+  const checked=await Promise.all(unique.map(async s=>{
+   try{
+    const [ruDetails,enDetails]=await Promise.all([
+     tmdb(`/tv/${s.id}`,{language:'ru-RU',append_to_response:'images,translations'}),
+     tmdb(`/tv/${s.id}`,{language:'en-US',append_to_response:'images'})
+    ]);
+    const language=String(ruDetails.original_language||enDetails.original_language||s.original_language||'').toLowerCase();
+    if(language!=='ko')return null;
+    const ruName=russianSeriesName(ruDetails);
+    const enName=[enDetails.name,ruDetails.name,s.name,s.original_name].find(x=>x&&!hasHangul(x))||'';
+    if(!ruName&&!enName)return null;
+    return {s,ruName,enName,poster:preferredPoster(ruDetails,enDetails,'w342'),year:(s.first_air_date||ruDetails.first_air_date||'').slice(0,4),rating:Number(s.vote_average||ruDetails.vote_average||0),episodes:Number(ruDetails.number_of_episodes||enDetails.number_of_episodes||0),runtime:Number((ruDetails.episode_run_time||enDetails.episode_run_time||[])[0]||0)};
+   }catch(e){return null}
   }));
+  const bilingual=checked.filter(Boolean).slice(0,12);
+  if(!bilingual.length){status.textContent='No Korean-series match found. Try the English title, a shorter title, or check whether the show is listed as a TV series.';return}
   status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
   results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
    const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
