@@ -518,22 +518,29 @@ const runDramaSearch=async()=>{
   const unique=[...new Map(all.filter(x=>x&&x.id).map(x=>[x.id,x])).values()].slice(0,20);
   if(!unique.length){status.textContent='TMDB returned no title matches. Try a shorter title or check the spelling.';return}
   status.textContent='Checking matching titles for Korean-language series…';
+  let detailSuccess=0,detailFailure='';
   const checked=await Promise.all(unique.map(async s=>{
    try{
     const [ruDetails,enDetails]=await Promise.all([
      tmdb(`/tv/${s.id}`,{language:'ru-RU',append_to_response:'images,translations'}),
      tmdb(`/tv/${s.id}`,{language:'en-US',append_to_response:'images'})
     ]);
+    detailSuccess++;
     const language=String(ruDetails.original_language||enDetails.original_language||s.original_language||'').toLowerCase();
     if(language!=='ko')return null;
     const ruName=russianSeriesName(ruDetails);
     const enName=[enDetails.name,ruDetails.name,s.name,s.original_name].find(x=>x&&!hasHangul(x))||'';
     if(!ruName&&!enName)return null;
     return {s,ruName,enName,poster:preferredPoster(ruDetails,enDetails,'w342'),year:(s.first_air_date||ruDetails.first_air_date||'').slice(0,4),rating:Number(s.vote_average||ruDetails.vote_average||0),episodes:Number(ruDetails.number_of_episodes||enDetails.number_of_episodes||0),runtime:Number((ruDetails.episode_run_time||enDetails.episode_run_time||[])[0]||0)};
-   }catch(e){return null}
+   }catch(e){if(!detailFailure)detailFailure=String(e.message||e);return null}
   }));
   const bilingual=checked.filter(Boolean).slice(0,12);
-  if(!bilingual.length){status.textContent='No Korean-series match found. Try the English title, a shorter title, or check whether the show is listed as a TV series.';return}
+  if(!bilingual.length){
+   status.textContent=detailSuccess
+    ? `TMDB returned ${unique.length} candidates, but none were identified as Korean series. Details loaded: ${detailSuccess}. Try the English title “Crash Landing on You”.`
+    : `TMDB found ${unique.length} candidates, but could not load their details. Error: ${detailFailure||'unknown error'}. Check the API key permissions.`;
+   return;
+  }
   status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
   results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
    const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
