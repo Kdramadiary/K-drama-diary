@@ -314,7 +314,7 @@ html, body { width: 100%; max-width: 100%; overflow-x: clip; }
 <footer>Made for your K-drama era ♡ · Your diary is saved in this browser on this device.</footer>
 </div>
 
-<div class="modal" id="loginModal"><div class="form-card" style="width:min(420px,100%)"><div class="form-top"><h2>Sign in</h2><button type="button" class="ghost" id="closeLogin">✕</button></div><p class="note">Sign in to your K-Drama Diary account.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="primary provider-login" id="googleLoginBtn" type="button">Continue with Google</button><button class="primary provider-login" type="button" disabled>Apple (coming soon)</button><button class="primary provider-login" type="button" disabled>VK (coming soon)</button></div><p class="note" id="authStatus">Your diary is still stored in this browser. Google sign-in does not enable cloud sync by itself.</p><button class="ghost" id="logoutBtn" type="button" style="display:none;margin-top:10px">Sign out</button></div></div>
+<div class="modal" id="loginModal"><div class="form-card" style="width:min(420px,100%)"><div class="form-top"><h2>Sign in</h2><button type="button" class="ghost" id="closeLogin">✕</button></div><p class="note">Sign in to your K-Drama Diary account.</p><div style="display:grid;gap:10px;margin-top:16px"><a class="primary provider-login" id="googleLoginBtn" href="https://nyc.cloud.appwrite.io/v1/account/sessions/oauth2/google?project=6b19d7f8001dde40a3c6&success=https%3A%2F%2Fkdramadiary.github.io%2FK-drama-diary%2F&failure=https%3A%2F%2Fkdramadiary.github.io%2FK-drama-diary%2F%3Fauth%3Dfailed" style="display:block;text-align:center;text-decoration:none">Continue with Google</a><button class="primary provider-login" type="button" disabled>Apple (coming soon)</button><button class="primary provider-login" type="button" disabled>VK (coming soon)</button></div><p class="note" id="authStatus">Your diary is still stored in this browser. Google sign-in does not enable cloud sync by itself.</p><button class="ghost" id="logoutBtn" type="button" style="display:none;margin-top:10px">Sign out</button></div></div>
 <div class="modal" id="dramaModal">
 <form class="form-card" id="dramaForm">
   <div class="form-top"><h2 id="formTitle">Add a drama</h2><button type="button" class="ghost" id="closeModal">✕</button></div>
@@ -822,26 +822,6 @@ logoutButton?.addEventListener('click', async () => {
 })();
 </script>
 
-<script>
-(function () {
-  const button = document.getElementById('googleLoginBtn');
-  if (!button) return;
-  button.addEventListener('click', function () {
-    const status = document.getElementById('authStatus');
-    button.disabled = true;
-    button.textContent = 'Connecting…';
-    if (status) status.textContent = 'Opening Google sign-in…';
-    // Always use the canonical GitHub Pages origin, regardless of the browser
-    // or in-app preview from which the diary was opened.
-    const returnTo = 'https://kdramadiary.github.io/K-drama-diary/';
-    const target = new URL('https://nyc.cloud.appwrite.io/v1/account/sessions/oauth2/google');
-    target.searchParams.set('project', '6b19d7f8001dde40a3c6');
-    target.searchParams.set('success', returnTo);
-    target.searchParams.set('failure', returnTo + '?auth=failed');
-    window.location.assign(target.toString());
-  });
-})();
-</script>
 
 </body>
 </html>
