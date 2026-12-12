@@ -552,7 +552,7 @@ const runDramaSearch=async()=>{
   status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
   results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
    const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
-    <button class="poster clickable" type="button" aria-label="View ${esc(display)} details" onclick="showCatalogueDetails(${Number(s.id)})" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</button>
+    <button class="poster clickable" type="button" data-catalogue-id="${Number(s.id)}" aria-label="View ${esc(display)} details" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</button>
     <div class="drama-body"><div class="drama-title">${esc(display)}</div>
     <div class="meta">${esc(year||'Year unknown')} · ★ ${rating.toFixed(1)}/10</div><div class="runtime-meta">${episodes?`${episodes} episodes`: 'Episode count unavailable'}${runtime?` · ${runtime} min/episode · ${(episodes*runtime/60).toFixed(1)} total hours`:''}</div>
     <button class="primary add-library-btn" style="margin-top:9px;width:100%;padding:9px 10px;font-size:12px" onclick="addFromCatalogue(${Number(s.id)},this)">＋ Add to my library</button></div>
@@ -562,6 +562,14 @@ const runDramaSearch=async()=>{
   status.textContent=err.message==='NO_KEY'?'TMDB key is missing in this browser.':'Could not reach TMDB. Check the key and your internet connection.';
  }
 };
+const searchResultsEl=$('searchResults');
+searchResultsEl.addEventListener('click',e=>{
+ const posterButton=e.target.closest('button[data-catalogue-id]');
+ if(!posterButton||!searchResultsEl.contains(posterButton))return;
+ e.preventDefault();e.stopPropagation();
+ const id=Number(posterButton.dataset.catalogueId);
+ if(Number.isFinite(id)&&id>0)window.showCatalogueDetails(id);
+});
 $('searchBtn').onclick=runDramaSearch;
 $('dramaSearch').addEventListener('keydown',e=>{if(e.key==='Enter')runDramaSearch()});
 $('dramaSearch').addEventListener('input',()=>{
