@@ -204,6 +204,14 @@ html, body { width: 100%; max-width: 100%; overflow-x: clip; }
   .app { padding-left: 78px; padding-right: 9px; }
 }
 
+/* V28 · Stable content width alongside the fixed sidebar. */
+.app{width:calc(100% - 168px);max-width:1500px;margin:0 0 0 168px;padding:22px clamp(16px,2.2vw,32px) 28px;min-width:0}
+.app>main{width:100%;max-width:100%;min-width:0}
+.search-result .poster{width:100%;border:0;border-radius:0;background-color:var(--panel2);font:inherit;color:inherit}
+.search-result .poster:focus-visible{outline:3px solid var(--accent2);outline-offset:-3px}
+@media(max-width:700px){.app{width:calc(100% - 70px);margin-left:70px;padding:14px 12px 22px}.sidebar{width:70px}}
+@media(max-width:420px){.app{width:calc(100% - 70px);padding:12px 9px 20px;margin-left:70px}}
+
 </style>
 </head>
 <body>
@@ -544,7 +552,7 @@ const runDramaSearch=async()=>{
   status.textContent=`Found ${bilingual.length} Korean drama(s). Each series is shown once with both titles.`;
   results.innerHTML=bilingual.map(({s,ruName,enName,poster,year,rating,episodes,runtime})=>{
    const display=ruName||enName||'K-drama title unavailable';return `<article class="card search-result">
-    <div class="poster" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</div>
+    <button class="poster clickable" type="button" aria-label="View ${esc(display)} details" onclick="showCatalogueDetails(${Number(s.id)})" ${poster?`style="background-image:linear-gradient(#0002,#0005),url('${esc(poster)}')"`:''}>${poster?'':esc(enName)}</button>
     <div class="drama-body"><div class="drama-title">${esc(display)}</div>
     <div class="meta">${esc(year||'Year unknown')} · ★ ${rating.toFixed(1)}/10</div><div class="runtime-meta">${episodes?`${episodes} episodes`: 'Episode count unavailable'}${runtime?` · ${runtime} min/episode · ${(episodes*runtime/60).toFixed(1)} total hours`:''}</div>
     <button class="primary add-library-btn" style="margin-top:9px;width:100%;padding:9px 10px;font-size:12px" onclick="addFromCatalogue(${Number(s.id)},this)">＋ Add to my library</button></div>
@@ -561,6 +569,39 @@ $('dramaSearch').addEventListener('input',()=>{
  const q=$('dramaSearch').value.trim();
  if(q.length>=2)searchTimer=setTimeout(runDramaSearch,500);
 });
+window.showCatalogueDetails=async id=>{
+ const modal=$('detailsModal'),title=$('detailsTitle'),body=$('detailsContent');
+ title.textContent='Loading drama details…';body.innerHTML='<p class="note">Loading synopsis, cast and rating…</p>';modal.classList.add('open');
+ try{
+  const [ru,en]=await Promise.all([
+   tmdb(`/tv/${id}`,{language:'ru-RU',append_to_response:'credits,translations,images'}),
+   tmdb(`/tv/${id}`,{language:'en-US',append_to_response:'credits,images'})
+  ]);
+  const titleText=[en.name,ru.name].find(x=>x&&!hasHangul(x))||'K-drama title unavailable';
+  const cast=(ru.credits?.cast||[]).filter(p=>Number(p.order??99)<8).slice(0,8).map(p=>{
+   const ep=(en.credits?.cast||[]).find(x=>x.id===p.id)||{};
+   const ruName=String(p.name||'').trim(),enName=String(ep.name||'').trim();
+   return {id:p.id,name:ruName&&!hasHangul(ruName)?ruName:(enName&&!hasHangul(enName)?enName:'Actor'),image:tmdbImage(p.profile_path||ep.profile_path,'w185')};
+  });
+  const poster=preferredPoster(ru,en,'w500');
+  const exists=dramas.some(d=>String(d.tmdbId)===String(id));
+  title.textContent=titleText;
+  body.innerHTML=`<div class="details-hero">${poster?`<img class="details-poster" src="${esc(poster)}" alt="">`:''}<div>
+   <div class="meta">${esc((ru.first_air_date||en.first_air_date||'').slice(0,4))} · ${Number(ru.number_of_episodes||en.number_of_episodes||0)||'—'} episodes</div>
+   <div class="details-rating">★ ${Number(ru.vote_average||en.vote_average||0).toFixed(1)}/10 <span class="meta">TMDB</span></div>
+   <p class="note">${esc((ru.genres||en.genres||[]).map(g=>g.name).join(', '))}</p>
+   <button class="primary" id="catalogueAddButton" type="button" ${exists?'disabled':''}>${exists?'✓ Already in library':'＋ Add to my library'}</button>
+  </div></div>
+  <section class="details-section"><h3>Описание</h3><div class="details-overview" lang="ru">${esc(russianOverview(ru)||en.overview||'Описание пока недоступно.')}</div></section>
+  <section class="details-section"><h3>Актёры</h3><div class="cast-gallery">${cast.map(p=>`<div class="cast-person">${p.image?`<img src="${esc(p.image)}" alt="">`:''}<b>${esc(p.name)}</b></div>`).join('')||'<p class="note">Cast unavailable.</p>'}</div></section>`;
+  $('catalogueAddButton')?.addEventListener('click',async e=>{
+   const btn=e.currentTarget;btn.disabled=true;btn.textContent='Adding…';
+   await window.addFromCatalogue(Number(id),btn);
+   const saved=dramas.find(d=>String(d.tmdbId)===String(id));
+   if(saved)window.showDramaDetails(saved.id);
+  });
+ }catch(e){title.textContent='Could not load details';body.innerHTML='<p class="note">Could not load this drama. Check the TMDB connection and try again.</p>';}
+};
 window.addFromCatalogue=async (id,button)=>{
  if(button){button.disabled=true;button.classList.add('added-button');button.textContent='✓ Added!';}
  const status=$('searchStatus');
